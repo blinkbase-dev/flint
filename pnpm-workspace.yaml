@@ -1,0 +1,12 @@
+minimumReleaseAge: 4320
+nodeLinker: hoisted
+autoInstallPeers: false
+
+minimumReleaseAgeExclude:
+  - '@camp-org/config@0.3.2'
+
+catalog:
+  '@camp-org/config': 0.3.2
+  jiti: 2.7.0
+  typescript: 6.0.3
+  vite-plus: 1.12.0

@@ -1,0 +1,20 @@
+name: ci
+
+on:
+  pull_request:
+    branches:
+      - master
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check_commit_msg:
+    uses: yjoer/camp/.github/workflows/check_commit_msg.yml@8d224ec1bc6159d3471a97aa13cdf3525c138595
+
+  check_js:
+    uses: yjoer/camp/.github/workflows/check_js.yml@8d224ec1bc6159d3471a97aa13cdf3525c138595
+
+  check_misc:
+    uses: yjoer/camp/.github/workflows/check_misc.yml@8d224ec1bc6159d3471a97aa13cdf3525c138595
