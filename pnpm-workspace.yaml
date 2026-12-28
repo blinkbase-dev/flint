@@ -2,11 +2,17 @@ minimumReleaseAge: 4320
 nodeLinker: hoisted
 autoInstallPeers: false
 
+packages:
+  - rspack_plugins
+
 minimumReleaseAgeExclude:
-  - '@camp-org/config@0.3.2'
+  - '@camp-org/config@0.3.3'
 
 catalog:
-  '@camp-org/config': 0.3.2
+  '@camp-org/config': 0.3.3
+  '@rspack/core': 2.3.7
+  '@types/node': 26.6.12
   jiti: 2.7.0
+  oxc-parser: 0.164.0
   typescript: 6.0.3
   vite-plus: 1.12.0
