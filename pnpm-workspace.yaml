@@ -12,6 +12,7 @@ catalog:
   '@camp-org/config': 0.3.3
   '@rspack/core': 2.3.7
   '@types/node': 26.6.12
+  eslint-scope: 9.1.3
   jiti: 2.7.0
   oxc-parser: 0.164.0
   typescript: 6.0.3
