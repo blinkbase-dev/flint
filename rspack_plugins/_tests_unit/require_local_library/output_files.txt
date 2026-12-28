@@ -1,4 +1,2 @@
-node_modules/dummy/lib/dummy.dll -> assets/dba27c31/dummy/lib/dummy.dll
-node_modules/dummy/lib/dummy.node -> assets/dba27c31/dummy/lib/dummy.node
-node_modules/dummy/lib/libdummy.dylib -> assets/dba27c31/dummy/lib/libdummy.dylib
-node_modules/dummy/vendor/libdummy.so.42 -> assets/dba27c31/dummy/vendor/libdummy.so.42
+native/dummy.node -> assets/bef32d2c/dummy.node
+native/libdummy.so -> assets/bef32d2c/libdummy.so
