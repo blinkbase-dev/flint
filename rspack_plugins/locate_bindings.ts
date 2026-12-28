@@ -1,8 +1,11 @@
 import type { LoaderContext, RawSourceMap } from '@rspack/core';
+import type { Scope, Variable } from 'eslint-scope';
 import type { CallExpression, Expression } from 'oxc-parser';
 
+import { analyze } from 'eslint-scope';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import vm from 'node:vm';
 import { parseSync, Visitor } from 'oxc-parser';
 
 import type { NodeGypBuild } from './_types.ts';
@@ -29,25 +32,95 @@ interface Binding {
 
 function locate_bindings(file: string, source: string): Binding[] {
 	const bindings: Binding[] = [];
-	const { program } = parseSync(file, source);
+	const { program } = parseSync(file, source, { preserveParens: false, range: true });
+	const { scopes } = analyze(program as never, { ecmaVersion: 2022, ignoreEval: true, sourceType: 'module' });
+	const references = new Map(scopes.flatMap(scope => scope.references).map(reference => [reference.identifier as Expression, reference]));
+	const variables = scopes.flatMap(scope => scope.variables);
+	const tool_name = new RegExp(`["'\`](?:${Object.keys(tools).join('|')})["'\`]`);
+	const tool_variables = new Set(variables.filter(variable => tool_name.test(get_code(variable, source) ?? '')));
 	const visitor = new Visitor({
 		CallExpression(call) {
 			const { callee, start, end } = call;
-			if (!is_require(callee, 'node-gyp-build') || !has_dirname(call)) return;
-			const node_gyp_build = createRequire(file)('node-gyp-build') as NodeGypBuild;
-			bindings.push({ start, end, file: node_gyp_build.path(path.dirname(file)) });
+			const reference = references.get(get_first_name(callee));
+			if (!reference) return;
+			const is_tool_call = reference.resolved ? tool_variables.has(reference.resolved) : tool_name.test(source.slice(callee.start, callee.end));
+			if (!is_tool_call) return;
+			const [called, ...args] = evaluate_call(call, reference.from, source, path.dirname(file));
+			const locate = Object.values(tools).find(tool => tool === called);
+			const binding = locate?.(file, ...args);
+			if (binding !== undefined) bindings.push({ start, end, file: binding });
 		},
 	});
 	visitor.visit(program);
 	return bindings;
 }
 
-function is_require(node: Expression, name: string) {
-	if (node.type !== 'CallExpression' || node.callee.type !== 'Identifier' || node.callee.name !== 'require') return false;
-	const [request] = node.arguments;
-	return request?.type === 'Literal' && request.value === name;
+// returns load for load.default(...) and require for require('node-gyp-build')(...)
+function get_first_name(callee: Expression): Expression {
+	let node = callee;
+	while (node.type === 'CallExpression' || node.type === 'MemberExpression' || node.type === 'SequenceExpression') {
+		if (node.type === 'CallExpression') node = node.callee;
+		else if (node.type === 'MemberExpression') node = node.object;
+		else node = node.expressions.at(-1)!; // typescript compiles calls to (0, name.default)(...)
+	}
+	return node;
 }
 
-function has_dirname({ arguments: [dir] }: CallExpression) {
-	return dir?.type === 'Identifier' && dir.name === '__dirname';
+// returns the code of the value or function, or undefined if the variable may have another value
+function get_code(variable: Variable, source: string): string | undefined {
+	const [definition] = variable.defs;
+	const reassigned = variable.references.some(reference => reference.isWrite() && !reference.init);
+	// var and function can declare the same variable more than once, each time with another value
+	if (variable.defs.length !== 1 || !definition || reassigned) return undefined;
+	if (definition.type === 'FunctionName') return source.slice(...definition.node.range!);
+	if (definition.type !== 'Variable' || definition.node.id.type !== 'Identifier' || !definition.node.init) return undefined;
+	return source.slice(...definition.node.init.range!);
+}
+
+// returns what is called, followed by the arguments
+function evaluate_call(call: CallExpression, scope: Scope, source: string, dirname: string): unknown[] {
+	const modules: Record<string, unknown> = { path, 'node:path': path, ...tools };
+	const globals = { __dirname: dirname, path, require: (name: string) => modules[name] };
+	const [callee, ...args] = [call.callee, ...call.arguments].map(({ start, end }) => source.slice(start, end));
+	try {
+		return vm.runInContext(`[(${callee}), ${args.join(', ')}]`, create_context(scope, source, globals), { timeout: 1000 }) as unknown[];
+	} catch {
+		return []; // the code uses a value that is only known at runtime
+	}
+}
+
+// creates a context in which the code of each variable runs when the variable is first read
+function create_context(scope: Scope, source: string, globals: vm.Context): vm.Context {
+	const stack: Scope[] = [];
+	for (let current: Scope | null = scope; current; current = current.upper) stack.push(current);
+	let context = globals;
+	for (let current = stack.pop(); current; current = stack.pop()) {
+		const scope_context = vm.createContext(Object.create(context) as vm.Context); // inherits the variables of the outer scopes
+		for (const [name, variable] of current.set) {
+			const code = get_code(variable, source);
+			const get = () => {
+				if (code === undefined) throw new Error(`the value of ${name} is unknown`);
+				// prevents endless recursion when the code reads its own variable, such as var a = this.a || b
+				Object.defineProperty(scope_context, name, { configurable: true, value: undefined });
+				const value: unknown = vm.runInContext(`(${code})`, scope_context);
+				Object.defineProperty(scope_context, name, { configurable: true, value });
+				return value;
+			};
+			Object.defineProperty(scope_context, name, { configurable: true, get });
+		}
+		context = scope_context;
+	}
+	return context;
+}
+
+type BindingLocator = (file: string, ...args: unknown[]) => string | undefined;
+
+const tools: Record<string, BindingLocator> = {
+	'node-gyp-build': locate_with_node_gyp_build,
+};
+
+function locate_with_node_gyp_build(file: string, dir: unknown): string | undefined {
+	if (typeof dir !== 'string' || !path.isAbsolute(dir)) return undefined; // relative paths depend on the working directory
+	const node_gyp_build = createRequire(file)('node-gyp-build') as NodeGypBuild;
+	return node_gyp_build.path(dir);
 }
