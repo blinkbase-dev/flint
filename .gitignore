@@ -1,1 +1,2 @@
 node_modules/
+!rspack_plugins/_tests_unit/**/node_modules/

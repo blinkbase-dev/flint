@@ -4,6 +4,7 @@ import { defineConfig } from 'vite-plus';
 export default defineConfig({
 	lint: {
 		extends: [oxlint_config],
+		ignorePatterns: ['rspack_plugins/_tests_unit/*/output.js'],
 		options: {
 			typeAware: true,
 			typeCheck: true,
