@@ -18,3 +18,19 @@ jobs:
 
   check_misc:
     uses: yjoer/camp/.github/workflows/check_misc.yml@8d224ec1bc6159d3471a97aa13cdf3525c138595
+
+  vp_test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+      - name: Setup Vite Plus
+        uses: voidzero-dev/setup-vp@1b32467adbe183473499fd9d5d372c3ed9641754
+        with:
+          node-version: 24
+          run-install: false
+          cache: true
+      - name: Install Dependencies
+        run: vp install --frozen-lockfile
+      - name: Vitest
+        run: vp test run
