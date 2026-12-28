@@ -1,0 +1,2 @@
+node_modules/@dummy/addon/dummy.node -> assets/dba27c31/@dummy/addon/dummy.node
+node_modules/@dummy/library/libdummy.so.42 -> assets/dba27c31/@dummy/library/libdummy.so.42
