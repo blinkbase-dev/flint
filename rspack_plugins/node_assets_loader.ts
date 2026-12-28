@@ -6,6 +6,8 @@ import path from 'node:path';
 
 import type { PackageManifest } from './_types.ts';
 
+import { inline_bindings } from './locate_bindings.ts';
+
 const shared_library = /\.(?:dll|dylib|so(?:\.\d+)*)$/i;
 
 interface LoaderOptions {
@@ -14,10 +16,10 @@ interface LoaderOptions {
 
 const node_assets_loader: LoaderDefinition<LoaderOptions> = function (source, map) {
 	if (this.resourcePath.endsWith('.node')) this.callback(undefined, emit_addon(this, source));
-	else this.callback(undefined, source, map);
+	else this.callback(undefined, ...inline_bindings(this, source.toString(), map));
 };
 
-export const raw = true;
+export const raw = true; // passes the source as a buffer even though its type is string, because addons are binary
 
 // oxlint-disable-next-line import/no-default-export
 export default node_assets_loader;
