@@ -73,6 +73,7 @@ function get_code(variable: Variable, source: string): string | undefined {
 	// var and function can declare the same variable more than once, each time with another value
 	if (variable.defs.length !== 1 || !definition || reassigned) return undefined;
 	if (definition.type === 'FunctionName') return source.slice(...definition.node.range!);
+	// excludes parameters, imports and destructured variables, because their values are unknown
 	if (definition.type !== 'Variable' || definition.node.id.type !== 'Identifier' || !definition.node.init) return undefined;
 	return source.slice(...definition.node.init.range!);
 }

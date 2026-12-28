@@ -1,0 +1,2 @@
+node_modules/dummy/build/dummy.node -> assets/dba27c31/dummy/build/dummy.node
+node_modules/dummy/nested/build/dummy.node -> assets/dba27c31/dummy/nested/build/dummy.node
