@@ -1,0 +1,4 @@
+node_modules/dummy/dummy.node -> assets/dba27c31/dummy/dummy.node
+node_modules/dummy/libdummy.so -> assets/dba27c31/dummy/libdummy.so
+node_modules/parent/node_modules/dummy/dummy.node -> assets/6ed7e5bf/dummy/dummy.node
+node_modules/parent/node_modules/dummy/libdummy.so -> assets/6ed7e5bf/dummy/libdummy.so
