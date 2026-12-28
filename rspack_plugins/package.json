@@ -1,0 +1,19 @@
+{
+	"name": "@flint-js/rspack-plugins",
+	"version": "0.0.0",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/blinkbase-dev/flint.git"
+	},
+	"type": "module",
+	"dependencies": {
+		"oxc-parser": "catalog:"
+	},
+	"devDependencies": {
+		"@rspack/core": "catalog:",
+		"@types/node": "catalog:"
+	},
+	"peerDependencies": {
+		"@rspack/core": "^2"
+	}
+}
