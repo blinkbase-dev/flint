@@ -11,3 +11,7 @@ export interface Bindings {
 	(options: object): string;
 	getRoot: (file: string) => string;
 }
+
+export interface NodePreGyp {
+	find: (manifest: string) => string;
+}

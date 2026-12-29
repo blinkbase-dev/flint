@@ -8,6 +8,7 @@ import type { PackageManifest } from './_types.ts';
 
 import { inline_bindings } from './locate_bindings.ts';
 
+const node_pre_gyp = /[\\/]@mapbox[\\/]node-pre-gyp[\\/]/;
 const shared_library = /\.(?:dll|dylib|so(?:\.\d+)*)$/i;
 
 interface LoaderOptions {
@@ -15,7 +16,8 @@ interface LoaderOptions {
 }
 
 const node_assets_loader: LoaderDefinition<LoaderOptions> = function (source, map) {
-	if (this.resourcePath.endsWith('.node')) this.callback(undefined, emit_addon(this, source));
+	if (this.resourcePath.endsWith('.node')) this.callback(undefined, load_addon(this, source));
+	else if (node_pre_gyp.test(this.resourcePath)) this.callback(undefined, "exports.find = () => '';"); // the paths it finds are already in the code
 	else this.callback(undefined, ...inline_bindings(this, source.toString(), map));
 };
 
@@ -24,7 +26,7 @@ export const raw = true; // passes the source as a buffer even though its type i
 // oxlint-disable-next-line import/no-default-export
 export default node_assets_loader;
 
-function emit_addon(context: LoaderContext<LoaderOptions>, source: string) {
+function load_addon(context: LoaderContext<LoaderOptions>, source: string) {
 	const { resourcePath, rootContext } = context;
 	const { asset_base } = context.getOptions();
 	const modules_dir = get_modules_dir(resourcePath);

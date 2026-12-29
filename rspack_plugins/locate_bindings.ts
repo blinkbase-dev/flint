@@ -9,7 +9,7 @@ import url from 'node:url';
 import vm from 'node:vm';
 import { parseSync, Visitor } from 'oxc-parser';
 
-import type { Bindings, NodeGypBuild } from './_types.ts';
+import type { Bindings, NodeGypBuild, NodePreGyp } from './_types.ts';
 
 export function inline_bindings(context: LoaderContext, source: string, map?: string | RawSourceMap): [string, (string | RawSourceMap)?] {
 	const { _compiler, resourcePath } = context;
@@ -55,16 +55,18 @@ function locate_bindings(context: LoaderContext, source: string, program: Progra
 			const reference = references.get(get_first_name(callee));
 			if (!reference) return;
 			const is_tool_call = tool_name.test(source.slice(callee.start, callee.end)) || (reference.resolved && tool_variables.has(reference.resolved));
-			if (!is_tool_call) return;
+			// packages using node-pre-gyp load the addon with require(binding_path)
+			const is_dynamic_require = callee.type === 'Identifier' && callee.name === 'require' && call.arguments[0]?.type !== 'Literal';
+			if (!is_tool_call && !is_dynamic_require) return;
 			const [called, args] = evaluate_call(context, source, reference.from, call);
-			const locate = Object.values(tools).find(tool => tool === called);
+			const locate = is_dynamic_require ? locate_with_require : Object.values(tools).find(tool => tool === called);
 			if (!locate) return;
 			try {
 				const binding = args && locate(context.resourcePath, ...args);
-				if (binding === undefined) emit_warning(context, source, call, 'cannot locate the addon for');
-				else bindings.push({ start, end, binding });
+				if (binding !== undefined) bindings.push({ start, end, binding });
+				else if (!is_dynamic_require) emit_warning(context, source, call, 'cannot locate the addon for'); // require also loads other files
 			} catch {
-				emit_warning(context, source, call, 'no addon is installed for'); // not an error, because the package may work without its addon
+				emit_warning(context, source, call, 'the addon file is missing for'); // not an error, because the package may work without its addon
 			}
 		},
 	});
@@ -105,7 +107,8 @@ function evaluate_call(context: LoaderContext, source: string, scope: Scope, cal
 	const dirname = path.dirname(resourcePath);
 	const load_module = (name: string) => modules[name];
 	const module = { createRequire: () => load_module };
-	const modules: Record<string, unknown> = { module, 'node:module': module, path, 'node:path': path, url, 'node:url': url, ...tools };
+	const node_pre_gyp = { find: locate_with_node_pre_gyp };
+	const modules: Record<string, unknown> = { module, 'node:module': module, path, 'node:path': path, url, 'node:url': url, '@mapbox/node-pre-gyp': node_pre_gyp, ...tools };
 	const import_meta = { dirname, filename: resourcePath, url: url.pathToFileURL(resourcePath).href };
 	const globals = { __dirname: dirname, __filename: resourcePath, import_meta, import_module: load_module, path, require: load_module, URL };
 	const script = source.replaceAll('import.meta', 'import_meta'); // import.meta is a syntax error in scripts, and the same length keeps the positions
@@ -163,6 +166,11 @@ const tools: Record<string, BindingLocator> = {
 	bindings: locate_with_bindings,
 };
 
+function locate_with_require(file: string, request: unknown): string | undefined {
+	if (typeof request !== 'string' || !request.endsWith('.node')) return undefined;
+	return createRequire(file).resolve(request);
+}
+
 function locate_with_node_gyp_build(file: string, tool: string, dir: unknown): string | undefined {
 	if (typeof dir !== 'string' || !path.isAbsolute(dir)) return undefined; // relative paths depend on the working directory
 	const node_gyp_build = createRequire(file)(tool) as NodeGypBuild;
@@ -173,4 +181,9 @@ function locate_with_bindings(file: string, options: unknown): string {
 	const bindings = createRequire(file)('bindings') as Bindings;
 	const opts = typeof options === 'string' ? { bindings: options } : options as object;
 	return bindings({ module_root: bindings.getRoot(file), ...opts, path: true }); // returns the path without loading the addon
+}
+
+function locate_with_node_pre_gyp(manifest: string): string {
+	const { find } = createRequire(manifest)('@mapbox/node-pre-gyp') as NodePreGyp;
+	return find(manifest);
 }

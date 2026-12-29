@@ -2,7 +2,7 @@ import type { Chunk, Compilation, Compiler } from '@rspack/core';
 
 import path from 'node:path';
 
-const filter = /(?:bindings|node-gyp-build(?:-optional-packages)?|node-pre-gyp|worker_threads)["'`]/;
+const filter = /(?:\.node|bindings|node-gyp-build(?:-optional-packages)?|node-pre-gyp|worker_threads)["'`]/;
 
 export interface NodeAssetsPluginOptions {
 	asset_base?: string;
