@@ -1,10 +1,11 @@
 import type { LoaderContext, RawSourceMap } from '@rspack/core';
 import type { Scope, Variable } from 'eslint-scope';
-import type { CallExpression, Expression, StringLiteral } from 'oxc-parser';
+import type { CallExpression, Expression, Program } from 'oxc-parser';
 
 import { analyze } from 'eslint-scope';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import url from 'node:url';
 import vm from 'node:vm';
 import { parseSync, Visitor } from 'oxc-parser';
 
@@ -13,13 +14,16 @@ import type { NodeGypBuild } from './_types.ts';
 export function inline_bindings(context: LoaderContext, source: string, map?: string | RawSourceMap): [string, (string | RawSourceMap)?] {
 	const { _compiler, resourcePath } = context;
 	const { OriginalSource, ReplaceSource, SourceMapSource } = _compiler.rspack.sources;
-	const bindings = locate_bindings(context, source);
+	const { module, program } = parseSync(resourcePath, source, { preserveParens: false, range: true });
+	const bindings = locate_bindings(context, source, program);
 	if (bindings.length === 0) return [source, map];
+	const require_name = module.hasModuleSyntax ? '__create_require(import.meta.url)' : 'require'; // rspack ignores require in es modules
 	const output = new ReplaceSource(map ? new SourceMapSource(source, resourcePath, map) : new OriginalSource(source, resourcePath));
 	for (const { start, end, binding } of bindings) {
 		const request = path.relative(path.dirname(resourcePath), binding).replaceAll(path.sep, '/');
-		output.replace(start, end - 1, `require("./${request}")`);
+		output.replace(start, end - 1, `${require_name}("./${request}")`);
 	}
+	if (module.hasModuleSyntax) output.insert(source.length, '\nimport { createRequire as __create_require } from "node:module";\n'); // added at the end to keep the line numbers
 	const result = output.sourceAndMap();
 	return [result.source.toString(), result.map ?? undefined];
 }
@@ -30,23 +34,27 @@ interface Binding {
 	binding: string;
 }
 
-function locate_bindings(context: LoaderContext, source: string): Binding[] {
+function locate_bindings(context: LoaderContext, source: string, program: Program): Binding[] {
 	const bindings: Binding[] = [];
-	const { program } = parseSync(context.resourcePath, source, { preserveParens: false, range: true });
 	const { scopes } = analyze(program as never, { ecmaVersion: 2022, ignoreEval: true, sourceType: 'module' });
 	const references = new Map(scopes.flatMap(scope => scope.references).map(reference => [reference.identifier as Expression, reference]));
 	const variables = scopes.flatMap(scope => scope.variables);
 	const tool_name = new RegExp(`["'\`](?:${Object.keys(tools).join('|')})["'\`]`);
-	const tool_variables = new Set(variables.filter(variable => tool_name.test(get_code(source, variable) ?? '')));
+	const tool_variables = new Set<Variable>();
+	for (const variable of variables) {
+		const code = get_code(source, variable);
+		if (code === undefined) continue;
+		const init = variable.defs[0]?.type === 'Variable' ? variable.defs[0].node.init as Expression : undefined;
+		const values = init?.type === 'CallExpression' ? init.arguments : [init]; // aliases have the form other = load or other = helper(load)
+		const is_tool_alias = values.some(value => tool_variables.has(references.get(value as Expression)?.resolved as Variable));
+		if (tool_name.test(code) || is_tool_alias) tool_variables.add(variable);
+	}
 	const visitor = new Visitor({
-		ImportDeclaration(declaration) {
-			if (declaration.source.value in tools) emit_warning(context, source, declaration.source, 'cannot locate the addon for');
-		},
 		CallExpression(call) {
 			const { callee, start, end } = call;
 			const reference = references.get(get_first_name(callee));
 			if (!reference) return;
-			const is_tool_call = reference.resolved ? tool_variables.has(reference.resolved) : tool_name.test(source.slice(callee.start, callee.end));
+			const is_tool_call = tool_name.test(source.slice(callee.start, callee.end)) || (reference.resolved && tool_variables.has(reference.resolved));
 			if (!is_tool_call) return;
 			const [called, args] = evaluate_call(context, source, reference.from, call);
 			const locate = Object.values(tools).find(tool => tool === called);
@@ -77,18 +85,28 @@ function get_code(source: string, variable: Variable): string | undefined {
 	const reassigned = variable.references.some(reference => reference.isWrite() && !reference.init);
 	// var and function can declare the same variable more than once, each time with another value
 	if (variable.defs.length !== 1 || !definition || reassigned) return undefined;
+	if (definition.type === 'ImportBinding') {
+		const imported = `import_module(${JSON.stringify(definition.parent.source.value)})`;
+		return definition.node.type === 'ImportSpecifier' ? `${imported}.${source.slice(...definition.node.imported.range!)}` : imported;
+	}
 	if (definition.type === 'FunctionName') return source.slice(...definition.node.range!);
-	// excludes parameters, imports and destructured variables, because their values are unknown
+	// excludes parameters and destructured variables, because their values are unknown
 	if (definition.type !== 'Variable' || definition.node.id.type !== 'Identifier' || !definition.node.init) return undefined;
 	return source.slice(...definition.node.init.range!);
 }
 
 // returns what is called and its arguments, each undefined if it could not be evaluated
 function evaluate_call(context: LoaderContext, source: string, scope: Scope, call: CallExpression): [called: unknown, args?: unknown[]] {
-	const modules: Record<string, unknown> = { path, 'node:path': path, ...tools };
-	const globals = { __dirname: path.dirname(context.resourcePath), path, require: (name: string) => modules[name] };
-	const vm_context = create_context(globals, source, scope);
-	const [callee, ...args] = [call.callee, ...call.arguments].map(({ start, end }) => source.slice(start, end));
+	const { resourcePath } = context;
+	const dirname = path.dirname(resourcePath);
+	const load_module = (name: string) => modules[name];
+	const module = { createRequire: () => load_module };
+	const modules: Record<string, unknown> = { module, 'node:module': module, path, 'node:path': path, url, 'node:url': url, ...tools };
+	const import_meta = { dirname, filename: resourcePath, url: url.pathToFileURL(resourcePath).href };
+	const globals = { __dirname: dirname, __filename: resourcePath, import_meta, import_module: load_module, path, require: load_module, URL };
+	const script = source.replaceAll('import.meta', 'import_meta'); // import.meta is a syntax error in scripts, and the same length keeps the positions
+	const vm_context = create_context(globals, script, scope);
+	const [callee, ...args] = [call.callee, ...call.arguments].map(({ start, end }) => script.slice(start, end));
 	let called: unknown;
 	try {
 		called = vm.runInContext(`(${callee})`, vm_context, { timeout: 10_000 });
@@ -125,7 +143,7 @@ function create_context(globals: vm.Context, source: string, scope: Scope): vm.C
 	return context;
 }
 
-function emit_warning(context: LoaderContext, source: string, node: CallExpression | StringLiteral, problem: string) {
+function emit_warning(context: LoaderContext, source: string, node: CallExpression, problem: string) {
 	const { start, end } = node;
 	const module_name = context.utils.contextify(context.rootContext, context.resourcePath);
 	const lines = source.slice(0, start).split('\n');
@@ -136,11 +154,12 @@ function emit_warning(context: LoaderContext, source: string, node: CallExpressi
 type BindingLocator = (file: string, ...args: unknown[]) => string | undefined;
 
 const tools: Record<string, BindingLocator> = {
-	'node-gyp-build': locate_with_node_gyp_build,
+	'node-gyp-build': (file, dir) => locate_with_node_gyp_build(file, 'node-gyp-build', dir),
+	'node-gyp-build-optional-packages': (file, dir) => locate_with_node_gyp_build(file, 'node-gyp-build-optional-packages', dir),
 };
 
-function locate_with_node_gyp_build(file: string, dir: unknown): string | undefined {
+function locate_with_node_gyp_build(file: string, tool: string, dir: unknown): string | undefined {
 	if (typeof dir !== 'string' || !path.isAbsolute(dir)) return undefined; // relative paths depend on the working directory
-	const node_gyp_build = createRequire(file)('node-gyp-build') as NodeGypBuild;
+	const node_gyp_build = createRequire(file)(tool) as NodeGypBuild;
 	return node_gyp_build.path(dir);
 }
