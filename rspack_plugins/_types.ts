@@ -6,3 +6,8 @@ export interface PackageManifest {
 export interface NodeGypBuild {
 	path: (dir: string) => string;
 }
+
+export interface Bindings {
+	(options: object): string;
+	getRoot: (file: string) => string;
+}

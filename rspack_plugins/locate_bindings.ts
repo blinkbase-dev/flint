@@ -9,7 +9,7 @@ import url from 'node:url';
 import vm from 'node:vm';
 import { parseSync, Visitor } from 'oxc-parser';
 
-import type { NodeGypBuild } from './_types.ts';
+import type { Bindings, NodeGypBuild } from './_types.ts';
 
 export function inline_bindings(context: LoaderContext, source: string, map?: string | RawSourceMap): [string, (string | RawSourceMap)?] {
 	const { _compiler, resourcePath } = context;
@@ -59,9 +59,13 @@ function locate_bindings(context: LoaderContext, source: string, program: Progra
 			const [called, args] = evaluate_call(context, source, reference.from, call);
 			const locate = Object.values(tools).find(tool => tool === called);
 			if (!locate) return;
-			const binding = args && locate(context.resourcePath, ...args);
-			if (binding === undefined) emit_warning(context, source, call, 'cannot locate the addon for');
-			else bindings.push({ start, end, binding });
+			try {
+				const binding = args && locate(context.resourcePath, ...args);
+				if (binding === undefined) emit_warning(context, source, call, 'cannot locate the addon for');
+				else bindings.push({ start, end, binding });
+			} catch {
+				emit_warning(context, source, call, 'no addon is installed for'); // not an error, because the package may work without its addon
+			}
 		},
 	});
 	visitor.visit(program);
@@ -156,10 +160,17 @@ type BindingLocator = (file: string, ...args: unknown[]) => string | undefined;
 const tools: Record<string, BindingLocator> = {
 	'node-gyp-build': (file, dir) => locate_with_node_gyp_build(file, 'node-gyp-build', dir),
 	'node-gyp-build-optional-packages': (file, dir) => locate_with_node_gyp_build(file, 'node-gyp-build-optional-packages', dir),
+	bindings: locate_with_bindings,
 };
 
 function locate_with_node_gyp_build(file: string, tool: string, dir: unknown): string | undefined {
 	if (typeof dir !== 'string' || !path.isAbsolute(dir)) return undefined; // relative paths depend on the working directory
 	const node_gyp_build = createRequire(file)(tool) as NodeGypBuild;
 	return node_gyp_build.path(dir);
+}
+
+function locate_with_bindings(file: string, options: unknown): string {
+	const bindings = createRequire(file)('bindings') as Bindings;
+	const opts = typeof options === 'string' ? { bindings: options } : options as object;
+	return bindings({ module_root: bindings.getRoot(file), ...opts, path: true }); // returns the path without loading the addon
 }
