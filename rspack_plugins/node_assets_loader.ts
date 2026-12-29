@@ -8,7 +8,7 @@ import type { PackageManifest } from './_types.ts';
 
 import { inline_bindings } from './locate_bindings.ts';
 
-const node_pre_gyp = /[\\/]@mapbox[\\/]node-pre-gyp[\\/]lib[\\/]node-pre-gyp\.js$/;
+const node_pre_gyp = /[\\/]@mapbox[\\/]node-pre-gyp[\\/]/;
 const shared_library = /\.(?:dll|dylib|so(?:\.\d+)*)$/i;
 
 interface LoaderOptions {
