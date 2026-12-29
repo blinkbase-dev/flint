@@ -1,0 +1,6 @@
+⚠ Module Warning:
+│ ./node_modules/dummy/index.js:18:28: cannot locate the addon for load(dir), so it is not included in the build
+⚠ Module Warning:
+│ ./node_modules/dummy/index.js:20:28: cannot locate the addon for load(dir), so it is not included in the build
+⚠ Module Warning:
+│ ./node_modules/dummy/index.js:22:28: cannot locate the addon for load(reassigned_dir), so it is not included in the build

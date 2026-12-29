@@ -1,3 +1,4 @@
+/* oxlint-disable vitest/no-conditional-expect */
 import type { Stats } from '@rspack/core';
 
 import { rspack } from '@rspack/core';
@@ -18,6 +19,9 @@ test.each(cases)('%s', async (name) => {
 	const stats = await build(case_dir, output_dir);
 	await expect(get_output(case_dir, stats)).toMatchFileSnapshot(path.join(case_dir, 'output.js'));
 	await expect(get_output_files(case_dir, output_dir)).toMatchFileSnapshot(path.join(case_dir, 'output_files.txt'));
+	// a case without warnings needs no output_warnings.txt
+	const expects_warnings = fs.existsSync(path.join(case_dir, 'output_warnings.txt'));
+	if (expects_warnings || stats.hasWarnings()) await expect(get_output_warnings(stats)).toMatchFileSnapshot(path.join(case_dir, 'output_warnings.txt'));
 });
 
 async function build(case_dir: string, output_dir: string) {
@@ -62,6 +66,12 @@ function get_output_files(case_dir: string, output_dir: string) {
 		return `${sources.join(' | ') || 'unknown'} -> ${output_file}\n`;
 	});
 	return lines.sort().join('');
+}
+
+// returns every warning without the path of the loader, which differs between machines
+function get_output_warnings(stats: Stats) {
+	const { warnings = [] } = stats.toJson({ all: false, warnings: true, colors: false });
+	return warnings.map(({ message }) => message.replace(/ \(from .*\)/, '').replaceAll(/^ {2}/gm, '')).sort().join('');
 }
 
 function list_files(dir: string) {
