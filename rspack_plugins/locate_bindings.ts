@@ -1,6 +1,6 @@
 import type { LoaderContext, RawSourceMap } from '@rspack/core';
 import type { Scope, Variable } from 'eslint-scope';
-import type { CallExpression, Expression } from 'oxc-parser';
+import type { CallExpression, Expression, StringLiteral } from 'oxc-parser';
 
 import { analyze } from 'eslint-scope';
 import { createRequire } from 'node:module';
@@ -39,6 +39,9 @@ function locate_bindings(context: LoaderContext, source: string): Binding[] {
 	const tool_name = new RegExp(`["'\`](?:${Object.keys(tools).join('|')})["'\`]`);
 	const tool_variables = new Set(variables.filter(variable => tool_name.test(get_code(source, variable) ?? '')));
 	const visitor = new Visitor({
+		ImportDeclaration(declaration) {
+			if (declaration.source.value in tools) emit_warning(context, source, declaration.source, 'cannot locate the addon for');
+		},
 		CallExpression(call) {
 			const { callee, start, end } = call;
 			const reference = references.get(get_first_name(callee));
@@ -122,8 +125,8 @@ function create_context(globals: vm.Context, source: string, scope: Scope): vm.C
 	return context;
 }
 
-function emit_warning(context: LoaderContext, source: string, call: CallExpression, problem: string) {
-	const { start, end } = call;
+function emit_warning(context: LoaderContext, source: string, node: CallExpression | StringLiteral, problem: string) {
+	const { start, end } = node;
 	const module_name = context.utils.contextify(context.rootContext, context.resourcePath);
 	const lines = source.slice(0, start).split('\n');
 	const position = `${module_name}:${lines.length}:${lines.at(-1)!.length + 1}`;
