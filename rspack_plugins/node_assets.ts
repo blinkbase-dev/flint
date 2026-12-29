@@ -18,8 +18,10 @@ export class NodeAssetsPlugin {
 	apply(compiler: Compiler): void {
 		const { asset_base } = this;
 		const { RuntimeGlobals } = compiler.rspack;
+		const { parser, rules } = compiler.options.module;
 		const loader = path.join(import.meta.dirname, `node_assets_loader${path.extname(import.meta.filename)}`);
-		compiler.options.module.rules.push({
+		parser.javascript = { createRequire: true, ...parser.javascript }; // includes the packages loaded with createRequire
+		rules.push({
 			test: /\.(?:node|[cm]?[jt]sx?)$/,
 			enforce: 'post', // runs after the other loaders, so typescript is already compiled
 			use: [{ loader, options: { asset_base }, codeFilter: filter }], // addons aren't valid utf-8, so the filter lets them through

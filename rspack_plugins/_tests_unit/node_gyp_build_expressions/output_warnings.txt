@@ -1,2 +1,0 @@
-⚠ Module Warning:
-│ ./node_modules/dummy/import.mjs:1:18: cannot locate the addon for 'node-gyp-build', so it is not included in the build
