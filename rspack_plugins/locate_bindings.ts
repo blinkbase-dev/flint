@@ -13,11 +13,11 @@ import type { NodeGypBuild } from './_types.ts';
 export function inline_bindings(context: LoaderContext, source: string, map?: string | RawSourceMap): [string, (string | RawSourceMap)?] {
 	const { _compiler, resourcePath } = context;
 	const { OriginalSource, ReplaceSource, SourceMapSource } = _compiler.rspack.sources;
-	const bindings = locate_bindings(resourcePath, source);
+	const bindings = locate_bindings(context, source);
 	if (bindings.length === 0) return [source, map];
 	const output = new ReplaceSource(map ? new SourceMapSource(source, resourcePath, map) : new OriginalSource(source, resourcePath));
-	for (const { start, end, file } of bindings) {
-		const request = path.relative(path.dirname(resourcePath), file).replaceAll(path.sep, '/');
+	for (const { start, end, binding } of bindings) {
+		const request = path.relative(path.dirname(resourcePath), binding).replaceAll(path.sep, '/');
 		output.replace(start, end - 1, `require("./${request}")`);
 	}
 	const result = output.sourceAndMap();
@@ -27,12 +27,12 @@ export function inline_bindings(context: LoaderContext, source: string, map?: st
 interface Binding {
 	start: number;
 	end: number;
-	file: string;
+	binding: string;
 }
 
-function locate_bindings(file: string, source: string): Binding[] {
+function locate_bindings(context: LoaderContext, source: string): Binding[] {
 	const bindings: Binding[] = [];
-	const { program } = parseSync(file, source, { preserveParens: false, range: true });
+	const { program } = parseSync(context.resourcePath, source, { preserveParens: false, range: true });
 	const { scopes } = analyze(program as never, { ecmaVersion: 2022, ignoreEval: true, sourceType: 'module' });
 	const references = new Map(scopes.flatMap(scope => scope.references).map(reference => [reference.identifier as Expression, reference]));
 	const variables = scopes.flatMap(scope => scope.variables);
@@ -45,10 +45,16 @@ function locate_bindings(file: string, source: string): Binding[] {
 			if (!reference) return;
 			const is_tool_call = reference.resolved ? tool_variables.has(reference.resolved) : tool_name.test(source.slice(callee.start, callee.end));
 			if (!is_tool_call) return;
-			const [called, ...args] = evaluate_call(call, reference.from, source, path.dirname(file));
+			const [called, args] = evaluate_call(call, reference.from, source, path.dirname(context.resourcePath));
 			const locate = Object.values(tools).find(tool => tool === called);
-			const binding = locate?.(file, ...args);
-			if (binding !== undefined) bindings.push({ start, end, file: binding });
+			if (!locate) return;
+			const binding = args && locate(context.resourcePath, ...args);
+			if (binding === undefined) {
+				const module_name = context.utils.contextify(context.rootContext, context.resourcePath);
+				const lines = source.slice(0, start).split('\n');
+				const position = `${module_name}:${lines.length}:${lines.at(-1)!.length + 1}`;
+				context.emitWarning(new Error(`${position}: cannot locate the addon for ${source.slice(start, end)}, so it is not included in the build`));
+			} else bindings.push({ start, end, binding });
 		},
 	});
 	visitor.visit(program);
@@ -78,15 +84,19 @@ function get_code(variable: Variable, source: string): string | undefined {
 	return source.slice(...definition.node.init.range!);
 }
 
-// returns what is called, followed by the arguments
-function evaluate_call(call: CallExpression, scope: Scope, source: string, dirname: string): unknown[] {
+// returns what is called and its arguments, each undefined if it could not be evaluated
+function evaluate_call(call: CallExpression, scope: Scope, source: string, dirname: string): [called: unknown, args?: unknown[]] {
 	const modules: Record<string, unknown> = { path, 'node:path': path, ...tools };
 	const globals = { __dirname: dirname, path, require: (name: string) => modules[name] };
+	const context = create_context(scope, source, globals);
 	const [callee, ...args] = [call.callee, ...call.arguments].map(({ start, end }) => source.slice(start, end));
+	let called: unknown;
 	try {
-		return vm.runInContext(`[(${callee}), ${args.join(', ')}]`, create_context(scope, source, globals), { timeout: 1000 }) as unknown[];
+		called = vm.runInContext(`(${callee})`, context, { timeout: 1000 });
+		const values = vm.runInContext(`[${args.join(', ')}]`, context, { timeout: 1000 }) as unknown[];
+		return [called, values];
 	} catch {
-		return []; // the code uses a value that is only known at runtime
+		return [called]; // the code uses a value that is only known at runtime
 	}
 }
 
