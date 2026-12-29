@@ -5,7 +5,8 @@ import { rspack } from '@rspack/core';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { expect, onTestFinished, test } from 'vite-plus/test';
+import vm from 'node:vm';
+import { expect, onTestFinished, test, vi } from 'vite-plus/test';
 
 import { NodeAssetsPlugin } from './node_assets.ts';
 
@@ -13,6 +14,7 @@ const cases_dir = path.join(import.meta.dirname, '_tests_unit');
 const cases = fs.readdirSync(cases_dir, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name);
 
 test.each(cases)('%s', async (name) => {
+	if (name === 'node_gyp_build_timeout') _shorten_time_limit();
 	const case_dir = path.join(cases_dir, name);
 	const output_dir = fs.mkdtempSync(path.join(os.tmpdir(), `${name}_`));
 	onTestFinished(() => fs.rmSync(output_dir, { recursive: true, force: true }));
@@ -23,6 +25,13 @@ test.each(cases)('%s', async (name) => {
 	const expects_warnings = fs.existsSync(path.join(case_dir, 'output_warnings.txt'));
 	if (expects_warnings || stats.hasWarnings()) await expect(get_output_warnings(stats)).toMatchFileSnapshot(path.join(case_dir, 'output_warnings.txt'));
 });
+
+// stops code that never finishes after 100 ms instead of 10 seconds
+function _shorten_time_limit() {
+	const { runInContext } = vm;
+	const spy = vi.spyOn(vm, 'runInContext').mockImplementation((code, context) => runInContext(code, context, { timeout: 100 }) as unknown);
+	onTestFinished(() => spy.mockRestore());
+}
 
 async function build(case_dir: string, output_dir: string) {
 	const { promise, resolve, reject } = Promise.withResolvers<Stats>();
@@ -71,7 +80,7 @@ function get_output_files(case_dir: string, output_dir: string) {
 // returns every warning without the path of the loader, which differs between machines
 function get_output_warnings(stats: Stats) {
 	const { warnings = [] } = stats.toJson({ all: false, warnings: true, colors: false });
-	return warnings.map(({ message }) => message.replace(/ \(from .*\)/, '').replaceAll(/^ {2}/gm, '')).sort().join('');
+	return warnings.map(({ message }) => message.replace(/ \(from .*\)/, '').replaceAll(/^ {2}/gm, '')).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).join('');
 }
 
 function list_files(dir: string) {

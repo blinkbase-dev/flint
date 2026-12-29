@@ -37,7 +37,7 @@ function locate_bindings(context: LoaderContext, source: string): Binding[] {
 	const references = new Map(scopes.flatMap(scope => scope.references).map(reference => [reference.identifier as Expression, reference]));
 	const variables = scopes.flatMap(scope => scope.variables);
 	const tool_name = new RegExp(`["'\`](?:${Object.keys(tools).join('|')})["'\`]`);
-	const tool_variables = new Set(variables.filter(variable => tool_name.test(get_code(variable, source) ?? '')));
+	const tool_variables = new Set(variables.filter(variable => tool_name.test(get_code(source, variable) ?? '')));
 	const visitor = new Visitor({
 		CallExpression(call) {
 			const { callee, start, end } = call;
@@ -45,16 +45,12 @@ function locate_bindings(context: LoaderContext, source: string): Binding[] {
 			if (!reference) return;
 			const is_tool_call = reference.resolved ? tool_variables.has(reference.resolved) : tool_name.test(source.slice(callee.start, callee.end));
 			if (!is_tool_call) return;
-			const [called, args] = evaluate_call(call, reference.from, source, path.dirname(context.resourcePath));
+			const [called, args] = evaluate_call(context, source, reference.from, call);
 			const locate = Object.values(tools).find(tool => tool === called);
 			if (!locate) return;
 			const binding = args && locate(context.resourcePath, ...args);
-			if (binding === undefined) {
-				const module_name = context.utils.contextify(context.rootContext, context.resourcePath);
-				const lines = source.slice(0, start).split('\n');
-				const position = `${module_name}:${lines.length}:${lines.at(-1)!.length + 1}`;
-				context.emitWarning(new Error(`${position}: cannot locate the addon for ${source.slice(start, end)}, so it is not included in the build`));
-			} else bindings.push({ start, end, binding });
+			if (binding === undefined) emit_warning(context, source, call, 'cannot locate the addon for');
+			else bindings.push({ start, end, binding });
 		},
 	});
 	visitor.visit(program);
@@ -73,7 +69,7 @@ function get_first_name(callee: Expression): Expression {
 }
 
 // returns the code of the value or function, or undefined if the variable may have another value
-function get_code(variable: Variable, source: string): string | undefined {
+function get_code(source: string, variable: Variable): string | undefined {
 	const [definition] = variable.defs;
 	const reassigned = variable.references.some(reference => reference.isWrite() && !reference.init);
 	// var and function can declare the same variable more than once, each time with another value
@@ -85,30 +81,32 @@ function get_code(variable: Variable, source: string): string | undefined {
 }
 
 // returns what is called and its arguments, each undefined if it could not be evaluated
-function evaluate_call(call: CallExpression, scope: Scope, source: string, dirname: string): [called: unknown, args?: unknown[]] {
+function evaluate_call(context: LoaderContext, source: string, scope: Scope, call: CallExpression): [called: unknown, args?: unknown[]] {
 	const modules: Record<string, unknown> = { path, 'node:path': path, ...tools };
-	const globals = { __dirname: dirname, path, require: (name: string) => modules[name] };
-	const context = create_context(scope, source, globals);
+	const globals = { __dirname: path.dirname(context.resourcePath), path, require: (name: string) => modules[name] };
+	const vm_context = create_context(globals, source, scope);
 	const [callee, ...args] = [call.callee, ...call.arguments].map(({ start, end }) => source.slice(start, end));
 	let called: unknown;
 	try {
-		called = vm.runInContext(`(${callee})`, context, { timeout: 1000 });
-		const values = vm.runInContext(`[${args.join(', ')}]`, context, { timeout: 1000 }) as unknown[];
+		called = vm.runInContext(`(${callee})`, vm_context, { timeout: 10_000 });
+		const values = vm.runInContext(`[${args.join(', ')}]`, vm_context, { timeout: 10_000 }) as unknown[];
 		return [called, values];
-	} catch {
-		return [called]; // the code uses a value that is only known at runtime
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException | undefined)?.code !== 'ERR_SCRIPT_EXECUTION_TIMEOUT') return [called]; // the code uses a value that is only known at runtime
+		emit_warning(context, source, call, 'timed out after 10 seconds while locating the addon for');
+		return [undefined]; // prevents a second warning for the same call
 	}
 }
 
 // creates a context in which the code of each variable runs when the variable is first read
-function create_context(scope: Scope, source: string, globals: vm.Context): vm.Context {
+function create_context(globals: vm.Context, source: string, scope: Scope): vm.Context {
 	const stack: Scope[] = [];
 	for (let current: Scope | null = scope; current; current = current.upper) stack.push(current);
 	let context = globals;
 	for (let current = stack.pop(); current; current = stack.pop()) {
 		const scope_context = vm.createContext(Object.create(context) as vm.Context); // inherits the variables of the outer scopes
 		for (const [name, variable] of current.set) {
-			const code = get_code(variable, source);
+			const code = get_code(source, variable);
 			const get = () => {
 				if (code === undefined) throw new Error(`the value of ${name} is unknown`);
 				// prevents endless recursion when the code reads its own variable, such as var a = this.a || b
@@ -122,6 +120,14 @@ function create_context(scope: Scope, source: string, globals: vm.Context): vm.C
 		context = scope_context;
 	}
 	return context;
+}
+
+function emit_warning(context: LoaderContext, source: string, call: CallExpression, problem: string) {
+	const { start, end } = call;
+	const module_name = context.utils.contextify(context.rootContext, context.resourcePath);
+	const lines = source.slice(0, start).split('\n');
+	const position = `${module_name}:${lines.length}:${lines.at(-1)!.length + 1}`;
+	context.emitWarning(new Error(`${position}: ${problem} ${source.slice(start, end)}, so it is not included in the build`));
 }
 
 type BindingLocator = (file: string, ...args: unknown[]) => string | undefined;
