@@ -1,2 +1,2 @@
 ⚠ Module Warning:
-│ ./node_modules/dummy/index.js:6:25: no addon is installed for require('bindings')('missing'), so it is not included in the build
+│ ./node_modules/dummy/index.js:6:25: the addon file is missing for require('bindings')('missing'), so it is not included in the build
