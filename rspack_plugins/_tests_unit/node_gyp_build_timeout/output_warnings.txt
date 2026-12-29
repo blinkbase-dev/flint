@@ -1,0 +1,4 @@
+⚠ Module Warning:
+│ ./node_modules/dummy/index.js:7:26: timed out after 10 seconds while locating the addon for load(endless()), so it is not included in the build
+⚠ Module Warning:
+│ ./node_modules/dummy/index.js:10:9: timed out after 10 seconds while locating the addon for load(__dirname), so it is not included in the build
