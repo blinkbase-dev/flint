@@ -37,7 +37,7 @@ async function build(case_dir: string, output_dir: string) {
 	const { promise, resolve, reject } = Promise.withResolvers<Stats>();
 	const compiler = rspack({
 		entry: './input.js',
-		output: { path: output_dir, filename: 'main.js' },
+		output: { path: output_dir, filename: 'main.js', assetModuleFilename: '[name][ext]' },
 		target: 'node',
 		mode: 'development',
 		context: case_dir,

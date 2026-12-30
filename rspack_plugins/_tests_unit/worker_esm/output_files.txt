@@ -1,3 +1,7 @@
+node_modules/dummy/member_worker.js -> node_modules_dummy_member_worker_js.main.js
+node_modules/dummy/renamed_worker.js -> node_modules_dummy_renamed_worker_js.main.js
 node_modules/dummy/resolve_worker.js -> node_modules_dummy_resolve_worker_js.main.js
 node_modules/dummy/url_worker.js -> node_modules_dummy_url_worker_js.main.js
+node_modules/dummy/variable_worker.js -> node_modules_dummy_variable_worker_js.main.js
+node_modules/dummy/variable_worker.js -> variable_worker.js
 node_modules/dummy/worker.js -> node_modules_dummy_worker_js.main.js

@@ -4,6 +4,7 @@ import type { Program } from 'oxc-parser';
 
 import fs from 'node:fs';
 import path from 'node:path';
+import url from 'node:url';
 import { Visitor } from 'oxc-parser';
 
 import { evaluate_call } from './evaluate_call.ts';
@@ -23,12 +24,14 @@ export function locate_workers(context: LoaderContext, source: string, program: 
 		NewExpression(call) {
 			const { callee, start, end } = call;
 			if (!source.slice(callee.start, callee.end).endsWith('Worker')) return;
-			if (call.arguments[0]?.type === 'NewExpression') return; // rspack bundles new Worker(new URL(...)) itself
 			const reference = references.find(({ identifier }) => identifier.range![0] === callee.start);
 			if (!reference) return;
+			// rspack bundles workers with a url itself, but only if their class is imported as Worker
+			if (call.arguments[0]?.type === 'NewExpression' && reference.resolved?.name === 'Worker' && reference.resolved.defs[0]?.type === 'ImportBinding') return;
 			const call_without_options = { ...call, arguments: call.arguments.slice(0, 1) }; // the options often hold values that are only known at runtime
 			const [called, args] = evaluate_call(context, source, reference.from, call_without_options, { worker_threads, 'node:worker_threads': worker_threads });
-			const file = args?.[0];
+			const target = args?.[0];
+			const file = target instanceof URL && target.protocol === 'file:' ? url.fileURLToPath(target) : target;
 			const options = call.arguments[1];
 			if (called !== worker_threads.Worker || typeof file !== 'string') return;
 			if (!path.isAbsolute(file) || !fs.existsSync(file)) return; // relative paths depend on the working directory
