@@ -1,5 +1,5 @@
 import { oxlint_config } from '@camp-org/config/oxlint';
-import { defineConfig } from 'vite-plus';
+import { configDefaults, defineConfig } from 'vite-plus';
 
 export default defineConfig({
 	lint: {
@@ -11,6 +11,15 @@ export default defineConfig({
 		},
 	},
 	test: {
+		coverage: {
+			include: ['rspack_plugins/*.ts'],
+			reporter: ['text', 'lcovonly'],
+			reportsDirectory: 'node_modules/.vitest/coverage',
+		},
+		reporters: [
+			...configDefaults.reporters,
+			['junit', { outputFile: 'node_modules/.vitest/coverage/junit.xml' }],
+		],
 		tags: [{ name: 'ecosystem' }],
 		// @ts-expect-error the option is missing from the types
 		tagsFilter: ['!ecosystem'],
