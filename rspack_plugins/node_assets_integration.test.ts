@@ -16,7 +16,8 @@ const cases = fs.readdirSync(cases_dir).filter(name => name.endsWith('.js'));
 // some packages look for files one folder above the bundle, which must be readable too
 describe.each(['dist/main.cjs', 'dist/main.mjs'])('%s', (output_file) => {
 	test.each(cases)('%s', { tags: ['ecosystem'], timeout: 60_000 }, async (name) => {
-		const output_dir = fs.mkdtempSync(path.join(os.tmpdir(), `${name}_`));
+		// the temporary path may contain a symbolic link or a short name, which the permission model does not resolve
+		const output_dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), `${name}_`)));
 		onTestFinished(() => fs.rmSync(output_dir, { recursive: true, force: true }));
 		await build(name, output_dir, output_file);
 		await expect(run(output_dir, output_file)).resolves.toBeDefined();

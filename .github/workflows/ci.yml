@@ -19,8 +19,18 @@ jobs:
   check_misc:
     uses: yjoer/camp/.github/workflows/check_misc.yml@8d224ec1bc6159d3471a97aa13cdf3525c138595
 
+  sonarqube:
+    uses: yjoer/camp/.github/workflows/sonarqube.yml@8d224ec1bc6159d3471a97aa13cdf3525c138595
+    secrets:
+      sonar_token: ${{ secrets.sonar_token }}
+
   vp_test:
-    runs-on: ubuntu-latest
+    name: vp_test_${{ matrix.os }}
+    runs-on: ${{ matrix.os }}-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos, windows]
     steps:
       - name: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
@@ -32,9 +42,12 @@ jobs:
           cache: true
       - name: install_dependencies
         run: vp install --frozen-lockfile
-      - name: vitest
-        run: vp test run
       - name: install_ecosystem_dependencies
         run: vp install --frozen-lockfile -- --dir rspack_plugins/_tests_integration
-      - name: vitest_ecosystem
-        run: vp test run --tagsFilter ecosystem
+      - name: vitest
+        run: vp test run --tags-filter 'ecosystem or not ecosystem'
+
+  vp_coverage:
+    uses: ./.github/workflows/coverage.yml
+    secrets:
+      codecov_token: ${{ secrets.codecov_token }}

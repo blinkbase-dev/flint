@@ -62,7 +62,7 @@ function get_output(case_dir: string, stats: Stats) {
 		const output = String(source);
 		return output === input ? [] : output;
 	});
-	return sections.sort().join('\n');
+	return sections.sort().join('\n').replaceAll('\r\n', '\n'); // git may check out the input files with crlf on windows
 }
 
 // returns every output file together with the input files it was made from

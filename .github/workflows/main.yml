@@ -1,0 +1,17 @@
+name: main
+
+on:
+  push:
+    branches:
+      - master
+
+jobs:
+  sonarqube:
+    uses: yjoer/camp/.github/workflows/sonarqube.yml@8d224ec1bc6159d3471a97aa13cdf3525c138595
+    secrets:
+      sonar_token: ${{ secrets.sonar_token }}
+
+  vp_coverage:
+    uses: ./.github/workflows/coverage.yml
+    secrets:
+      codecov_token: ${{ secrets.codecov_token }}

@@ -1,0 +1,38 @@
+on:
+  workflow_call:
+    secrets:
+      codecov_token:
+        required: true
+
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+      - name: setup_vite_plus
+        uses: voidzero-dev/setup-vp@1b32467adbe183473499fd9d5d372c3ed9641754
+        with:
+          node-version: 24
+          run-install: false
+          cache: true
+      - name: install_dependencies
+        run: vp install --frozen-lockfile
+      - name: install_ecosystem_dependencies
+        run: vp install --frozen-lockfile -- --dir rspack_plugins/_tests_integration
+      - name: coverage
+        run: vp test run --coverage --tags-filter 'ecosystem or not ecosystem'
+      - name: codecov
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          files: node_modules/.vitest/coverage/lcov.info
+          disable_search: true
+          token: ${{ secrets.codecov_token }}
+      - name: codecov_test_results
+        if: ${{ !cancelled() }}
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          files: node_modules/.vitest/coverage/junit.xml
+          disable_search: true
+          report_type: test_results
+          token: ${{ secrets.codecov_token }}
