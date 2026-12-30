@@ -60,7 +60,7 @@ function get_output(case_dir: string, stats: Stats) {
 		if (!name?.startsWith('./')) return []; // the names of input files start with ./, unlike those of runtime and external modules
 		const input = fs.readFileSync(path.join(case_dir, name.replace(/\?.*/, '')), 'utf8'); // the name may end with a query
 		const output = String(source);
-		return output === input ? [] : `${output}\n`;
+		return output === input ? [] : output;
 	});
 	return sections.sort().join('\n');
 }

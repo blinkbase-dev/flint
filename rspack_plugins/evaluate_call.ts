@@ -2,6 +2,7 @@ import type { LoaderContext } from '@rspack/core';
 import type { Scope, Variable } from 'eslint-scope';
 import type { CallExpression, NewExpression } from 'oxc-parser';
 
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import url from 'node:url';
 import vm from 'node:vm';
@@ -9,7 +10,7 @@ import vm from 'node:vm';
 // returns what is called and its arguments, each undefined if it could not be evaluated
 export function evaluate_call(context: LoaderContext, source: string, scope: Scope, call: CallExpression | NewExpression, module_stubs: Record<string, unknown>): [called: unknown, args?: unknown[]] {
 	const dirname = path.dirname(context.resourcePath);
-	const load_module = (name: string) => modules[name];
+	const load_module = Object.assign((name: string) => modules[name], { resolve: createRequire(context.resourcePath).resolve });
 	const module = { createRequire: () => load_module };
 	const modules: Record<string, unknown> = { module, 'node:module': module, path, 'node:path': path, url, 'node:url': url, ...module_stubs };
 	const import_meta = { dirname, filename: context.resourcePath, url: url.pathToFileURL(context.resourcePath).href };
