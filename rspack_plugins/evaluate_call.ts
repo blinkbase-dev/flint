@@ -60,14 +60,22 @@ export function get_code(source: string, variable: Variable): string | undefined
 	const reassigned = variable.references.some(reference => reference.isWrite() && !reference.init);
 	// var and function can declare the same variable more than once, each time with another value
 	if (variable.defs.length !== 1 || !definition || reassigned) return undefined;
+	// import { join } from 'path' becomes import_module("path").join, because es modules may define their own require
 	if (definition.type === 'ImportBinding') {
-		const imported = `import_module(${JSON.stringify(definition.parent.source.value)})`;
+		const imported = `import_module("${definition.parent.source.value}")`;
 		return definition.node.type === 'ImportSpecifier' ? `${imported}.${source.slice(...definition.node.imported.range!)}` : imported;
 	}
 	if (definition.type === 'FunctionName') return source.slice(...definition.node.range!);
-	// excludes parameters and destructured variables, because their values are unknown
-	if (definition.type !== 'Variable' || definition.node.id.type !== 'Identifier' || !definition.node.init) return undefined;
-	return source.slice(...definition.node.init.range!);
+	// the values of parameters are unknown
+	if (definition.type !== 'Variable' || !definition.node.init) return undefined;
+	const code = source.slice(...definition.node.init.range!);
+	if (definition.node.id.type === 'Identifier') return code;
+	if (definition.node.id.type !== 'ObjectPattern') return undefined;
+	// const { join } = require('path') becomes (require('path')).join, while default values and nested patterns are left out
+	for (const property of definition.node.id.properties) {
+		if (property.type === 'Property' && !property.computed && property.value === definition.name) return `(${code}).${source.slice(...property.key.range!)}`;
+	}
+	return undefined;
 }
 
 export function emit_warning(context: LoaderContext, source: string, node: CallExpression, problem: string) {
