@@ -20,7 +20,7 @@ test.each(cases)('%s', async (name) => {
 	onTestFinished(() => fs.rmSync(output_dir, { recursive: true, force: true }));
 	const stats = await build(case_dir, output_dir);
 	await expect(get_output(case_dir, stats)).toMatchFileSnapshot(path.join(case_dir, 'output.js'));
-	await expect(get_output_files(case_dir, output_dir)).toMatchFileSnapshot(path.join(case_dir, 'output_files.txt'));
+	await expect(get_output_files(case_dir, output_dir, stats)).toMatchFileSnapshot(path.join(case_dir, 'output_files.txt'));
 	// a case without warnings needs no output_warnings.txt
 	const expects_warnings = fs.existsSync(path.join(case_dir, 'output_warnings.txt'));
 	if (expects_warnings || stats.hasWarnings()) await expect(get_output_warnings(stats)).toMatchFileSnapshot(path.join(case_dir, 'output_warnings.txt'));
@@ -58,21 +58,24 @@ function get_output(case_dir: string, stats: Stats) {
 	const { modules = [] } = stats.toJson({ all: false, modules: true, source: true });
 	const sections = modules.flatMap(({ name, source }) => {
 		if (!name?.startsWith('./')) return []; // the names of input files start with ./, unlike those of runtime and external modules
-		const input = fs.readFileSync(path.join(case_dir, name), 'utf8');
+		const input = fs.readFileSync(path.join(case_dir, name.replace(/\?.*/, '')), 'utf8'); // the name may end with a query
 		const output = String(source);
 		return output === input ? [] : `${output}\n`;
 	});
 	return sections.sort().join('\n');
 }
 
-// returns every copied file together with the input file that has the same content
-function get_output_files(case_dir: string, output_dir: string) {
+// returns every output file together with the input files it was made from
+function get_output_files(case_dir: string, output_dir: string, stats: Stats) {
+	const { chunks = [] } = stats.toJson({ all: false, chunks: true, chunkModules: true });
 	const input_files = list_files(case_dir);
 	const output_files = list_files(output_dir).filter(file => file !== 'main.js');
 	const lines = output_files.map((output_file) => {
+		const chunk = chunks.find(({ files }) => files?.includes(output_file));
 		const content = fs.readFileSync(path.join(output_dir, output_file));
-		const sources = input_files.filter(input_file => content.equals(fs.readFileSync(path.join(case_dir, input_file))));
-		return `${sources.join(' | ') || 'unknown'} -> ${output_file}\n`;
+		const copied_files = input_files.filter(input_file => content.equals(fs.readFileSync(path.join(case_dir, input_file))));
+		const bundled_files = chunk?.modules?.flatMap(({ name }) => name?.startsWith('./') ? [name.slice(2)] : []);
+		return `${(bundled_files ?? copied_files).join(' | ') || 'unknown'} -> ${output_file}\n`;
 	});
 	return lines.sort().join('');
 }

@@ -9,6 +9,7 @@ import { parseSync } from 'oxc-parser';
 import type { PackageManifest } from './_types.ts';
 
 import { locate_bindings } from './locate_bindings.ts';
+import { locate_workers } from './locate_workers.ts';
 
 const node_pre_gyp = /[\\/]@mapbox[\\/]node-pre-gyp[\\/]/;
 const shared_library = /\.(?:dll|dylib|so(?:\.\d+)*)$/i;
@@ -19,6 +20,7 @@ interface LoaderOptions {
 
 const node_assets_loader: LoaderDefinition<LoaderOptions> = function (source, map) {
 	if (this.resourcePath.endsWith('.node')) this.callback(undefined, load_addon(this, source));
+	else if (this.resourceQuery === '?node_worker') this.callback(undefined, load_worker(this));
 	else if (node_pre_gyp.test(this.resourcePath)) this.callback(undefined, "exports.find = () => '';"); // the paths it finds are already in the code
 	else this.callback(undefined, ...inline_assets(this, source.toString(), map));
 };
@@ -68,16 +70,26 @@ function _list_shared_libraries(dir: string, recursive: boolean) {
 	return files.filter(file => shared_library.test(file)).map(file => path.join(dir, file));
 }
 
+// rspack only bundles a worker when its class is imported and its path is a url
+function load_worker(context: LoaderContext) {
+	return [
+		'import { Worker } from "node:worker_threads";',
+		`export default options => new Worker(new URL("./${path.basename(context.resourcePath)}", import.meta.url), options);`,
+	].join('\n');
+}
+
 function inline_assets(context: LoaderContext, source: string, map?: string | RawSourceMap): [string, (string | RawSourceMap)?] {
 	const { _compiler, resourcePath } = context;
 	const { OriginalSource, ReplaceSource, SourceMapSource } = _compiler.rspack.sources;
 	const { module, program } = parseSync(resourcePath, source, { preserveParens: false, range: true });
 	const { scopes } = analyze(program as never, { ecmaVersion: 2022, ignoreEval: true, sourceType: 'module' });
-	const assets = locate_bindings(context, source, program, scopes);
-	if (assets.length === 0) return [source, map];
+	const bindings = locate_bindings(context, source, program, scopes);
+	const workers = locate_workers(context, source, program, scopes);
+	if (bindings.length === 0 && workers.length === 0) return [source, map];
 	const require_name = module.hasModuleSyntax ? '__create_require(import.meta.url)' : 'require'; // rspack ignores require in es modules
 	const output = new ReplaceSource(map ? new SourceMapSource(source, resourcePath, map) : new OriginalSource(source, resourcePath));
-	for (const { start, end, request } of assets) output.replace(start, end - 1, `${require_name}("${request}")`);
+	for (const { start, end, request } of bindings) output.replace(start, end - 1, `${require_name}("${request}")`);
+	for (const { start, end, request, options } of workers) output.replace(start, end - 1, `${require_name}("${request}").default(${options})`);
 	if (module.hasModuleSyntax) output.insert(source.length, '\nimport { createRequire as __create_require } from "node:module";\n'); // added at the end to keep the line numbers
 	const result = output.sourceAndMap();
 	return [result.source.toString(), result.map ?? undefined];
