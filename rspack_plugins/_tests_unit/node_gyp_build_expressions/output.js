@@ -22,5 +22,4 @@ function get_package_dir() {
 	return path_1.resolve(__dirname);
 }
 
-
 module.exports = __non_webpack_require__(__webpack_require__.ab + "dba27c31/dummy/build/dummy.node");

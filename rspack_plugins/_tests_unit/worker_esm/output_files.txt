@@ -1,2 +1,3 @@
+node_modules/dummy/resolve_worker.js -> node_modules_dummy_resolve_worker_js.main.js
 node_modules/dummy/url_worker.js -> node_modules_dummy_url_worker_js.main.js
 node_modules/dummy/worker.js -> node_modules_dummy_worker_js.main.js

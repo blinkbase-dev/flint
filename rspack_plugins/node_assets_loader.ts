@@ -21,7 +21,7 @@ interface LoaderOptions {
 const node_assets_loader: LoaderDefinition<LoaderOptions> = function (source, map) {
 	if (this.resourcePath.endsWith('.node')) this.callback(undefined, load_addon(this, source));
 	else if (this.resourceQuery === '?node_worker') this.callback(undefined, load_worker(this));
-	else if (node_pre_gyp.test(this.resourcePath)) this.callback(undefined, "exports.find = () => '';"); // the paths it finds are already in the code
+	else if (node_pre_gyp.test(this.resourcePath)) this.callback(undefined, "exports.find = () => '';\n"); // the paths it finds are already in the code
 	else this.callback(undefined, ...inline_assets(this, source.toString(), map));
 };
 
@@ -40,7 +40,7 @@ function load_addon(context: LoaderContext<LoaderOptions>, source: string) {
 		context.addDependency(file);
 		context.emitFile(path.posix.join(asset_base, _get_asset_path(rootContext, modules_dir, file)), fs.readFileSync(file));
 	}
-	return `module.exports = __non_webpack_require__(__webpack_require__.ab + "${asset_path}");`;
+	return `module.exports = __non_webpack_require__(__webpack_require__.ab + "${asset_path}");\n`;
 }
 
 function _get_modules_dir(file: string) {
@@ -75,6 +75,7 @@ function load_worker(context: LoaderContext) {
 	return [
 		'import { Worker } from "node:worker_threads";',
 		`export default options => new Worker(new URL("./${path.basename(context.resourcePath)}", import.meta.url), options);`,
+		'',
 	].join('\n');
 }
 
