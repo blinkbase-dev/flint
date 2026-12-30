@@ -25,6 +25,11 @@ export class NodeAssetsPlugin {
 			test: /\.(?:node|[cm]?[jt]sx?)$/,
 			enforce: 'post', // runs after the other loaders, so typescript is already compiled
 			use: [{ loader, options: { asset_base }, codeFilter: filter }], // addons aren't valid utf-8, so the filter lets them through
+		}, {
+			resourceQuery: /^\?node_worker$/,
+			enforce: 'post',
+			type: 'javascript/esm', // the generated code is an es module even if the package is not
+			use: [{ loader, options: { asset_base } }],
 		});
 		compiler.hooks.compilation.tap(NodeAssetsPlugin.name, (compilation) => {
 			compilation.hooks.runtimeRequirementInTree.for(RuntimeGlobals.require).tap(NodeAssetsPlugin.name, (chunk) => {

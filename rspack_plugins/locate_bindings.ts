@@ -30,6 +30,7 @@ export function locate_bindings(context: LoaderContext, source: string, program:
 		const is_tool_alias = values.some(value => tool_variables.has(references.get(value as Expression)?.resolved as Variable));
 		if (tool_name.test(code) || is_tool_alias) tool_variables.add(variable);
 	}
+	const node_pre_gyp = { find: locate_with_node_pre_gyp };
 	const visitor = new Visitor({
 		CallExpression(call) {
 			const { callee, start, end } = call;
@@ -39,7 +40,6 @@ export function locate_bindings(context: LoaderContext, source: string, program:
 			// packages using node-pre-gyp load the addon with require(binding_path)
 			const is_dynamic_require = callee.type === 'Identifier' && callee.name === 'require' && call.arguments[0]?.type !== 'Literal';
 			if (!is_tool_call && !is_dynamic_require) return;
-			const node_pre_gyp = { find: locate_with_node_pre_gyp };
 			const [called, args] = evaluate_call(context, source, reference.from, call, { '@mapbox/node-pre-gyp': node_pre_gyp, ...tools });
 			const locate = is_dynamic_require ? locate_with_require : Object.values(tools).find(tool => tool === called);
 			if (!locate) return;
