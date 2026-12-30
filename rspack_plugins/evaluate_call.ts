@@ -2,7 +2,9 @@ import type { LoaderContext } from '@rspack/core';
 import type { Scope, Variable } from 'eslint-scope';
 import type { CallExpression, NewExpression } from 'oxc-parser';
 
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import os from 'node:os';
 import path from 'node:path';
 import url from 'node:url';
 import vm from 'node:vm';
@@ -12,9 +14,10 @@ export function evaluate_call(context: LoaderContext, source: string, scope: Sco
 	const dirname = path.dirname(context.resourcePath);
 	const load_module = Object.assign((name: string) => modules[name], { resolve: createRequire(context.resourcePath).resolve });
 	const module = { createRequire: () => load_module };
-	const modules: Record<string, unknown> = { module, 'node:module': module, path, 'node:path': path, url, 'node:url': url, ...module_stubs };
+	const modules: Record<string, unknown> = { fs, 'node:fs': fs, module, 'node:module': module, path, 'node:path': path, url, 'node:url': url, ...module_stubs };
 	const import_meta = { dirname, filename: context.resourcePath, url: url.pathToFileURL(context.resourcePath).href };
-	const globals = { __dirname: dirname, __filename: context.resourcePath, import_meta, import_module: load_module, path, require: load_module, URL };
+	const process = { arch: os.arch(), platform: os.platform() }; // excludes values such as environment variables, which are only known at runtime
+	const globals = { __dirname: dirname, __filename: context.resourcePath, import_meta, import_module: load_module, path, process, require: load_module, URL };
 	const script = source.replaceAll('import.meta', 'import_meta'); // import.meta is a syntax error in scripts, and the same length keeps the positions
 	const vm_context = create_context(globals, script, scope);
 	const [callee, ...args] = [call.callee, ...call.arguments].map(({ start, end }) => script.slice(start, end));

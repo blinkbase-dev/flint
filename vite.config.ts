@@ -10,4 +10,9 @@ export default defineConfig({
 			typeCheck: true,
 		},
 	},
+	test: {
+		tags: [{ name: 'ecosystem' }],
+		// @ts-expect-error the option is missing from the types
+		tagsFilter: ['!ecosystem'],
+	},
 });

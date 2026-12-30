@@ -22,15 +22,19 @@ jobs:
   vp_test:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
-      - name: Setup Vite Plus
+      - name: setup_vite_plus
         uses: voidzero-dev/setup-vp@1b32467adbe183473499fd9d5d372c3ed9641754
         with:
           node-version: 24
           run-install: false
           cache: true
-      - name: Install Dependencies
+      - name: install_dependencies
         run: vp install --frozen-lockfile
-      - name: Vitest
+      - name: vitest
         run: vp test run
+      - name: install_ecosystem_dependencies
+        run: vp install --frozen-lockfile -- --dir rspack_plugins/_tests_integration
+      - name: vitest_ecosystem
+        run: vp test run --tagsFilter ecosystem
