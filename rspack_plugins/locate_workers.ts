@@ -7,7 +7,7 @@ import path from 'node:path';
 import url from 'node:url';
 import { Visitor } from 'oxc-parser';
 
-import { evaluate_call } from './evaluate_call.ts';
+import { emit_warning, evaluate_call } from './evaluate_call.ts';
 
 interface Worker {
 	start: number;
@@ -30,11 +30,21 @@ export function locate_workers(context: LoaderContext, source: string, program: 
 			if (call.arguments[0]?.type === 'NewExpression' && reference.resolved?.name === 'Worker' && reference.resolved.defs[0]?.type === 'ImportBinding') return;
 			const call_without_options = { ...call, arguments: call.arguments.slice(0, 1) }; // the options often hold values that are only known at runtime
 			const [called, args] = evaluate_call(context, source, reference.from, call_without_options, { worker_threads, 'node:worker_threads': worker_threads });
+			if (called !== worker_threads.Worker) return;
 			const target = args?.[0];
-			const file = target instanceof URL && target.protocol === 'file:' ? url.fileURLToPath(target) : target;
 			const options = call.arguments[1];
-			if (called !== worker_threads.Worker || typeof file !== 'string') return;
-			if (!path.isAbsolute(file) || !fs.existsSync(file)) return; // relative paths depend on the working directory
+			const is_code = options?.type === 'ObjectExpression' && options.properties.some(({ start, end }) => /^eval:\s*(?:true|!0)$/.test(source.slice(start, end)));
+			if (is_code || (target instanceof URL && target.protocol !== 'file:')) return; // these workers have no file
+			const file = target instanceof URL ? url.fileURLToPath(target) : target;
+			// relative paths depend on the working directory
+			if (typeof file !== 'string' || !path.isAbsolute(file)) {
+				emit_warning(context, source, call, 'cannot locate the worker for');
+				return;
+			}
+			if (!fs.existsSync(file)) {
+				emit_warning(context, source, call, 'the worker file is missing for');
+				return;
+			}
 			workers.push({
 				start,
 				end,

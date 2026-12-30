@@ -78,10 +78,11 @@ export function get_code(source: string, variable: Variable): string | undefined
 	return undefined;
 }
 
-export function emit_warning(context: LoaderContext, source: string, node: CallExpression | NewExpression, problem: string) {
-	const { start, end } = node;
+export function emit_warning(context: LoaderContext, source: string, call: CallExpression | NewExpression, problem: string) {
+	const { start, end } = call;
 	const module_name = context.utils.contextify(context.rootContext, context.resourcePath);
 	const lines = source.slice(0, start).split('\n');
 	const position = `${module_name}:${lines.length}:${lines.at(-1)!.length + 1}`;
-	context.emitWarning(new Error(`${position}: ${problem} ${source.slice(start, end)}, so it is not included in the build`));
+	const code = call.arguments.length > 1 ? `${source.slice(start, call.arguments[0]!.end)}, …)` : source.slice(start, end); // the other arguments may be long
+	context.emitWarning(new Error(`${position}: ${problem} ${code}, so it is not included in the build`));
 }

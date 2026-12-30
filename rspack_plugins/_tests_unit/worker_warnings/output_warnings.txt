@@ -1,0 +1,8 @@
+⚠ Module Warning:
+│ ./node_modules/dummy/index.js:7:27: cannot locate the worker for new Worker(file), so it is not included in the build
+⚠ Module Warning:
+│ ./node_modules/dummy/index.js:8:35: cannot locate the worker for new Worker(file, …), so it is not included in the build
+⚠ Module Warning:
+│ ./node_modules/dummy/index.js:9:26: cannot locate the worker for new Worker('./worker.js'), so it is not included in the build
+⚠ Module Warning:
+│ ./node_modules/dummy/index.js:10:25: the worker file is missing for new Worker(path.join(__dirname, 'worker.js')), so it is not included in the build
