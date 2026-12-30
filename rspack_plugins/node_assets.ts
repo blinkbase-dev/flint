@@ -30,6 +30,10 @@ export class NodeAssetsPlugin {
 			enforce: 'post',
 			type: 'javascript/esm', // the generated code is an es module even if the package is not
 			use: [{ loader, options: { asset_base } }],
+		}, {
+			test: /\.(?:dll|dylib|so(?:\.\d+)*)$/i,
+			type: 'asset/resource', // some packages refer to a shared library in their code
+			generator: { emit: false }, // it is already copied together with the addon
 		});
 		compiler.hooks.compilation.tap(NodeAssetsPlugin.name, (compilation) => {
 			compilation.hooks.runtimeRequirementInTree.for(RuntimeGlobals.require).tap(NodeAssetsPlugin.name, (chunk) => {

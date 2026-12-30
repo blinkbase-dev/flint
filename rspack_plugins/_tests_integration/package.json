@@ -1,0 +1,13 @@
+{
+	"private": true,
+	"type": "module",
+	"dependencies": {
+		"bcrypt": "6.0.0",
+		"bcrypt-5": "npm:bcrypt@5.1.1",
+		"better-sqlite3": "13.2.0",
+		"better-sqlite3-12": "npm:better-sqlite3@12.11.1",
+		"lmdb": "3.5.12",
+		"sharp": "0.35.6",
+		"thread-stream": "4.2.1"
+	}
+}

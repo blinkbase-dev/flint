@@ -1,0 +1,10 @@
+minimumReleaseAge: 4320
+nodeLinker: hoisted
+autoInstallPeers: false
+
+allowBuilds:
+  bcrypt@5.1.1: true
+  bcrypt@6.0.0: false
+  better-sqlite3: true
+  lmdb: false
+  msgpackr-extract: false
