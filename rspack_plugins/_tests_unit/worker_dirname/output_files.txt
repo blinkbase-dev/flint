@@ -1,1 +1,2 @@
 node_modules/dummy/worker.cjs -> node_modules_dummy_worker_cjs.main.js
+node_modules/dummy/worker_no_ext.js -> node_modules_dummy_worker_no_ext_js.main.js

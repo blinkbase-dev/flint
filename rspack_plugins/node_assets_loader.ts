@@ -1,18 +1,17 @@
 import type { LoaderContext, LoaderDefinition, RawSourceMap } from '@rspack/core';
 
 import { analyze } from 'eslint-scope';
-import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseSync } from 'oxc-parser';
 
 import type { PackageManifest } from './_types.ts';
 
-import { locate_bindings } from './locate_bindings.ts';
+import { get_asset_path, get_modules_dir } from './_lib.ts';
+import { locate_bindings, shared_library } from './locate_bindings.ts';
 import { locate_workers } from './locate_workers.ts';
 
 const node_pre_gyp = /[\\/]@mapbox[\\/]node-pre-gyp[\\/]/;
-const shared_library = /\.(?:dll|dylib|so(?:\.\d+)*)$/i;
 
 interface LoaderOptions {
 	asset_base: string;
@@ -20,6 +19,7 @@ interface LoaderOptions {
 
 const node_assets_loader: LoaderDefinition<LoaderOptions> = function (source, map) {
 	if (this.resourcePath.endsWith('.node')) this.callback(undefined, load_addon(this, source));
+	else if (shared_library.test(this.resourcePath)) this.callback(undefined, load_library(this, source));
 	else if (this.resourceQuery === '?node_worker') this.callback(undefined, load_worker(this));
 	else if (node_pre_gyp.test(this.resourcePath)) this.callback(undefined, "exports.find = () => '';\n"); // the paths it finds are already in the code
 	else this.callback(undefined, ...inline_assets(this, source.toString(), map));
@@ -33,25 +33,23 @@ export default node_assets_loader;
 function load_addon(context: LoaderContext<LoaderOptions>, source: string) {
 	const { resourcePath, rootContext } = context;
 	const { asset_base } = context.getOptions();
-	const modules_dir = _get_modules_dir(resourcePath);
-	const asset_path = _get_asset_path(rootContext, modules_dir, resourcePath);
+	const modules_dir = get_modules_dir(resourcePath);
+	const asset_path = get_asset_path(rootContext, modules_dir, resourcePath);
 	context.emitFile(path.posix.join(asset_base, asset_path), source);
 	for (const file of _find_shared_libraries(modules_dir, resourcePath)) {
 		context.addDependency(file);
-		context.emitFile(path.posix.join(asset_base, _get_asset_path(rootContext, modules_dir, file)), fs.readFileSync(file));
+		context.emitFile(path.posix.join(asset_base, get_asset_path(rootContext, modules_dir, file)), fs.readFileSync(file));
 	}
 	return `module.exports = __non_webpack_require__(__webpack_require__.ab + "${asset_path}");\n`;
 }
 
-function _get_modules_dir(file: string) {
-	const segments = file.split(path.sep);
-	return segments.slice(0, segments.lastIndexOf('node_modules') + 1).join(path.sep) || path.dirname(file);
-}
-
-function _get_asset_path(project_dir: string, modules_dir: string, file: string) {
-	const id = path.relative(project_dir, modules_dir).replaceAll(path.sep, '/');
-	const hash = createHash('sha256').update(id).digest('hex').slice(0, 8); // prevents different versions of the same package from overwriting each other
-	return `${hash}/${path.relative(modules_dir, file).replaceAll(path.sep, '/')}`;
+// returns the path of the copied library, because only addons can be loaded with require
+function load_library(context: LoaderContext<LoaderOptions>, source: string) {
+	const { resourcePath, rootContext } = context;
+	const { asset_base } = context.getOptions();
+	const asset_path = get_asset_path(rootContext, get_modules_dir(resourcePath), resourcePath);
+	context.emitFile(path.posix.join(asset_base, asset_path), source);
+	return `module.exports = __webpack_require__.ab + "${asset_path}";\n`;
 }
 
 function _find_shared_libraries(modules_dir: string, addon_file: string) {

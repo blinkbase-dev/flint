@@ -2,7 +2,9 @@ import type { Chunk, Compilation, Compiler } from '@rspack/core';
 
 import path from 'node:path';
 
-const filter = /(?:\.node|bindings|node-gyp-build(?:-optional-packages)?|node-pre-gyp|worker_threads)["'`]/;
+import { get_asset_path, get_modules_dir } from './_lib.ts';
+
+const filter = /(?:\.(?:node|dll|dylib|so(?:\.\d+)*)|bindings|node-gyp-build(?:-optional-packages)?|node-pre-gyp|worker_threads)["'`]/;
 
 export interface NodeAssetsPluginOptions {
 	asset_base?: string;
@@ -32,8 +34,13 @@ export class NodeAssetsPlugin {
 			use: [{ loader, options: { asset_base } }],
 		}, {
 			test: /\.(?:dll|dylib|so(?:\.\d+)*)$/i,
-			type: 'asset/resource', // some packages refer to a shared library in their code
-			generator: { emit: false }, // it is already copied together with the addon
+			dependency: { not: ['url'] },
+			use: [{ loader, options: { asset_base } }], // some packages refer to a shared library in their code
+		}, {
+			test: /\.(?:dll|dylib|so(?:\.\d+)*)$/i,
+			dependency: 'url',
+			type: 'asset/resource',
+			generator: { filename: ({ filename = '' }) => get_library_filename(compiler.context, asset_base, filename) },
 		});
 		compiler.hooks.compilation.tap(NodeAssetsPlugin.name, (compilation) => {
 			compilation.hooks.runtimeRequirementInTree.for(RuntimeGlobals.require).tap(NodeAssetsPlugin.name, (chunk) => {
@@ -41,6 +48,12 @@ export class NodeAssetsPlugin {
 			});
 		});
 	}
+}
+
+// makes rspack write the library to the same file as the loader instead of adding a second copy
+function get_library_filename(project_dir: string, asset_base: string, filename: string) {
+	const file = path.resolve(project_dir, filename);
+	return path.posix.join(asset_base, get_asset_path(project_dir, get_modules_dir(file), file));
 }
 
 function create_runtime_module(compilation: Compilation, chunk: Chunk, asset_base: string) {

@@ -58,6 +58,7 @@ function get_output(case_dir: string, stats: Stats) {
 	const { modules = [] } = stats.toJson({ all: false, modules: true, source: true });
 	const sections = modules.flatMap(({ name, source }) => {
 		if (!name?.startsWith('./')) return []; // the names of input files start with ./, unlike those of runtime and external modules
+		if (name.endsWith('|sync')) return []; // rspack adds a module for the whole folder when a path is only known at runtime
 		const input = fs.readFileSync(path.join(case_dir, name.replace(/\?.*/, '')), 'utf8'); // the name may end with a query
 		const output = String(source);
 		return output === input ? [] : output;
