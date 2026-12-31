@@ -17,18 +17,13 @@ interface LoaderOptions {
 	asset_base: string;
 }
 
-const node_assets_loader: LoaderDefinition<LoaderOptions> = function (source, map) {
+export const node_assets_loader: LoaderDefinition<LoaderOptions> = function (source, map) {
 	if (this.resourcePath.endsWith('.node')) this.callback(undefined, load_addon(this, source));
 	else if (shared_library.test(this.resourcePath)) this.callback(undefined, load_library(this, source));
 	else if (this.resourceQuery === '?node_worker') this.callback(undefined, load_worker(this));
 	else if (node_pre_gyp.test(this.resourcePath)) this.callback(undefined, "exports.find = () => '';\n"); // the paths it finds are already in the code
 	else this.callback(undefined, ...inline_assets(this, source.toString(), map));
 };
-
-export const raw = true; // passes the source as a buffer even though its type is string, because addons are binary
-
-// oxlint-disable-next-line import/no-default-export
-export default node_assets_loader;
 
 function load_addon(context: LoaderContext<LoaderOptions>, source: string) {
 	const { resourcePath, rootContext } = context;
@@ -87,7 +82,10 @@ function inline_assets(context: LoaderContext, source: string, map?: string | Ra
 	if (bindings.length === 0 && workers.length === 0) return [source, map];
 	const require_name = module.hasModuleSyntax ? '__create_require(import.meta.url)' : 'require'; // rspack ignores require in es modules
 	const output = new ReplaceSource(map ? new SourceMapSource(source, resourcePath, map) : new OriginalSource(source, resourcePath));
-	for (const { start, end, request } of bindings) output.replace(start, end - 1, `${require_name}("${request}")`);
+	for (const { start, end, request, is_bundled } of bindings) {
+		const code = `${require_name}("${request}")`;
+		output.replace(start, end - 1, is_bundled ? `(__webpack_require__, ${code})` : code); // rspack only renames the function of the earlier build if the code still uses it
+	}
 	for (const { start, end, request, options } of workers) output.replace(start, end - 1, `${require_name}("${request}").default(${options})`);
 	if (module.hasModuleSyntax) output.insert(source.length, '\nimport { createRequire as __create_require } from "node:module";\n'); // added at the end to keep the line numbers
 	const result = output.sourceAndMap();

@@ -183,6 +183,33 @@ catalogs:
     '@camp-org/config':
       specifier: 0.3.3
       version: 0.3.3
+    '@oxc-parser/binding-darwin-arm64':
+      specifier: 0.164.0
+      version: 0.164.0
+    '@oxc-parser/binding-darwin-x64':
+      specifier: 0.164.0
+      version: 0.164.0
+    '@oxc-parser/binding-linux-arm64-gnu':
+      specifier: 0.164.0
+      version: 0.164.0
+    '@oxc-parser/binding-linux-arm64-musl':
+      specifier: 0.164.0
+      version: 0.164.0
+    '@oxc-parser/binding-linux-x64-gnu':
+      specifier: 0.164.0
+      version: 0.164.0
+    '@oxc-parser/binding-linux-x64-musl':
+      specifier: 0.164.0
+      version: 0.164.0
+    '@oxc-parser/binding-win32-arm64-msvc':
+      specifier: 0.164.0
+      version: 0.164.0
+    '@oxc-parser/binding-win32-x64-msvc':
+      specifier: 0.164.0
+      version: 0.164.0
+    '@rspack/cli':
+      specifier: 2.4.0
+      version: 2.4.0
     '@rspack/core':
       specifier: 2.4.0
       version: 2.4.0
@@ -236,6 +263,33 @@ importers:
         specifier: 'catalog:'
         version: 0.164.0
     devDependencies:
+      '@oxc-parser/binding-darwin-arm64':
+        specifier: 'catalog:'
+        version: 0.164.0
+      '@oxc-parser/binding-darwin-x64':
+        specifier: 'catalog:'
+        version: 0.164.0
+      '@oxc-parser/binding-linux-arm64-gnu':
+        specifier: 'catalog:'
+        version: 0.164.0
+      '@oxc-parser/binding-linux-arm64-musl':
+        specifier: 'catalog:'
+        version: 0.164.0
+      '@oxc-parser/binding-linux-x64-gnu':
+        specifier: 'catalog:'
+        version: 0.164.0
+      '@oxc-parser/binding-linux-x64-musl':
+        specifier: 'catalog:'
+        version: 0.164.0
+      '@oxc-parser/binding-win32-arm64-msvc':
+        specifier: 'catalog:'
+        version: 0.164.0
+      '@oxc-parser/binding-win32-x64-msvc':
+        specifier: 'catalog:'
+        version: 0.164.0
+      '@rspack/cli':
+        specifier: 'catalog:'
+        version: 2.4.0(@rspack/core@2.4.0)
       '@rspack/core':
         specifier: 'catalog:'
         version: 2.4.0
@@ -897,6 +951,16 @@ packages:
 
   '@rspack/binding@2.4.0':
     resolution: {integrity: sha512-ZQVr9kOpMIdWMlsuleHhZtVD8xJelB+Kl+HQFexx199w9lwm9II39tP2NmqRV59WV07G7+u6XyHLvmM6435sGQ==}
+
+  '@rspack/cli@2.4.0':
+    resolution: {integrity: sha512-mzl/DqC96fx/NBCaahQD90DHOrV2i8zbSt+p73WAVeqwWKbkPFQEOJsYHDsNRCzsPTgo9DyJlFSCSvEYmXoPOQ==}
+    hasBin: true
+    peerDependencies:
+      '@rspack/core': ^2.4.0-0
+      '@rspack/dev-server': ^2.0.0-0
+    peerDependenciesMeta:
+      '@rspack/dev-server':
+        optional: true
 
   '@rspack/core@2.4.0':
     resolution: {integrity: sha512-hWaDgdIJpdKn5xnUE8V1x9YUbNQ4ihoy+FkJ+hz/LC8KXIcxHptyFsmKgjq1m6WVGdvCc/3qiatU0IBax7b6Kg==}
@@ -2171,11 +2235,9 @@ snapshots:
   '@oxc-parser/binding-android-arm64@0.164.0':
     optional: true
 
-  '@oxc-parser/binding-darwin-arm64@0.164.0':
-    optional: true
+  '@oxc-parser/binding-darwin-arm64@0.164.0': {}
 
-  '@oxc-parser/binding-darwin-x64@0.164.0':
-    optional: true
+  '@oxc-parser/binding-darwin-x64@0.164.0': {}
 
   '@oxc-parser/binding-freebsd-x64@0.164.0':
     optional: true
@@ -2186,11 +2248,9 @@ snapshots:
   '@oxc-parser/binding-linux-arm-musleabihf@0.164.0':
     optional: true
 
-  '@oxc-parser/binding-linux-arm64-gnu@0.164.0':
-    optional: true
+  '@oxc-parser/binding-linux-arm64-gnu@0.164.0': {}
 
-  '@oxc-parser/binding-linux-arm64-musl@0.164.0':
-    optional: true
+  '@oxc-parser/binding-linux-arm64-musl@0.164.0': {}
 
   '@oxc-parser/binding-linux-ppc64-gnu@0.164.0':
     optional: true
@@ -2204,23 +2264,19 @@ snapshots:
   '@oxc-parser/binding-linux-s390x-gnu@0.164.0':
     optional: true
 
-  '@oxc-parser/binding-linux-x64-gnu@0.164.0':
-    optional: true
+  '@oxc-parser/binding-linux-x64-gnu@0.164.0': {}
 
-  '@oxc-parser/binding-linux-x64-musl@0.164.0':
-    optional: true
+  '@oxc-parser/binding-linux-x64-musl@0.164.0': {}
 
   '@oxc-parser/binding-openharmony-arm64@0.164.0':
     optional: true
 
-  '@oxc-parser/binding-win32-arm64-msvc@0.164.0':
-    optional: true
+  '@oxc-parser/binding-win32-arm64-msvc@0.164.0': {}
 
   '@oxc-parser/binding-win32-ia32-msvc@0.164.0':
     optional: true
 
-  '@oxc-parser/binding-win32-x64-msvc@0.164.0':
-    optional: true
+  '@oxc-parser/binding-win32-x64-msvc@0.164.0': {}
 
   '@oxc-project/runtime@0.163.0': {}
 
@@ -2408,6 +2464,10 @@ snapshots:
       '@rspack/binding-win32-arm64-msvc': 2.4.0
       '@rspack/binding-win32-ia32-msvc': 2.4.0
       '@rspack/binding-win32-x64-msvc': 2.4.0
+
+  '@rspack/cli@2.4.0(@rspack/core@2.4.0)':
+    dependencies:
+      '@rspack/core': 2.4.0
 
   '@rspack/core@2.4.0':
     dependencies:
