@@ -26,12 +26,13 @@ export const node_assets_loader: LoaderDefinition<LoaderOptions> = function (sou
 };
 
 function load_addon(context: LoaderContext<LoaderOptions>, source: string) {
-	const { resourcePath, rootContext } = context;
+	const { resourcePath, resourceQuery, rootContext } = context;
 	const { asset_base } = context.getOptions();
-	const modules_dir = get_modules_dir(resourcePath);
+	const is_bundled = resourceQuery === '?node_bundle';
+	const modules_dir = get_modules_dir(resourcePath, is_bundled);
 	const asset_path = get_asset_path(rootContext, modules_dir, resourcePath);
 	context.emitFile(path.posix.join(asset_base, asset_path), source);
-	for (const file of _find_shared_libraries(modules_dir, resourcePath)) {
+	for (const file of is_bundled ? _list_shared_libraries(modules_dir, true) : _find_shared_libraries(modules_dir, resourcePath)) {
 		context.addDependency(file);
 		context.emitFile(path.posix.join(asset_base, get_asset_path(rootContext, modules_dir, file)), fs.readFileSync(file));
 	}
@@ -82,8 +83,9 @@ function inline_assets(context: LoaderContext, source: string, map?: string | Ra
 	if (bindings.length === 0 && workers.length === 0) return [source, map];
 	const require_name = module.hasModuleSyntax ? '__create_require(import.meta.url)' : 'require'; // rspack ignores require in es modules
 	const output = new ReplaceSource(map ? new SourceMapSource(source, resourcePath, map) : new OriginalSource(source, resourcePath));
-	for (const { start, end, request, is_bundled } of bindings) {
+	for (const { start, end, request } of bindings) {
 		const code = `${require_name}("${request}")`;
+		const is_bundled = request.endsWith('?node_bundle');
 		output.replace(start, end - 1, is_bundled ? `(__webpack_require__, ${code})` : code); // rspack only renames the function of the earlier build if the code still uses it
 	}
 	for (const { start, end, request, options } of workers) output.replace(start, end - 1, `${require_name}("${request}").default(${options})`);
