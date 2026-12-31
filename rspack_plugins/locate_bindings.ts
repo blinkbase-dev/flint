@@ -32,10 +32,18 @@ export function locate_bindings(context: LoaderContext, source: string, program:
 		const is_tool_alias = values.some(value => tool_variables.has(references.get(value as Expression)?.resolved as Variable));
 		if (tool_name.test(code) || is_tool_alias) tool_variables.add(variable);
 	}
+	const asset_dir = /__webpack_require__\.ab = \S+ \+ ["']\/([^"']*)["']/.exec(source)?.[1];
 	const node_pre_gyp = { find: locate_with_node_pre_gyp };
 	const visitor = new Visitor({
 		CallExpression(call) {
 			const { callee, start, end } = call;
+			// a library that was bundled with this plugin may be bundled again, and rspack cannot follow the addon paths of the first build
+			const argument = call.arguments[0];
+			const asset_path = argument && /^__webpack_require__\.ab \+ ["'](.*\.node)["']$/.exec(source.slice(argument.start, argument.end))?.[1];
+			if (asset_dir && asset_path) {
+				bindings.push({ start, end, request: `./${path.posix.join(asset_dir, asset_path)}?node_bundle` });
+				return;
+			}
 			const reference = references.get(get_first_name(callee));
 			if (!reference) return;
 			const is_tool_call = tool_name.test(source.slice(callee.start, callee.end)) || (reference.resolved && tool_variables.has(reference.resolved));

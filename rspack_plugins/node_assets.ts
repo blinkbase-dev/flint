@@ -1,8 +1,10 @@
 import type { Chunk, Compilation, Compiler } from '@rspack/core';
 
 import path from 'node:path';
+import url from 'node:url';
 
 import { get_asset_path, get_modules_dir } from './_lib.ts';
+import { node_assets_loader } from './node_assets_loader.ts';
 
 const filter = /(?:\.(?:node|dll|dylib|so(?:\.\d+)*)|bindings|node-gyp-build(?:-optional-packages)?|node-pre-gyp|worker_threads)["'`]/;
 
@@ -21,21 +23,21 @@ export class NodeAssetsPlugin {
 		const { asset_base } = this;
 		const { RuntimeGlobals } = compiler.rspack;
 		const { parser, rules } = compiler.options.module;
-		const loader = path.join(import.meta.dirname, `node_assets_loader${path.extname(import.meta.filename)}`);
+		const proxy = url.fileURLToPath(new URL('_proxy.ts', import.meta.url));
 		parser.javascript = { createRequire: true, ...parser.javascript }; // includes the packages loaded with createRequire
 		rules.push({
 			test: /\.(?:node|[cm]?[jt]sx?)$/,
 			enforce: 'post', // runs after the other loaders, so typescript is already compiled
-			use: [{ loader, options: { asset_base }, codeFilter: filter }], // addons aren't valid utf-8, so the filter lets them through
+			use: [{ loader: proxy, options: { loader: node_assets_loader, asset_base }, codeFilter: filter }], // addons aren't valid utf-8, so the filter lets them through
 		}, {
 			resourceQuery: /^\?node_worker$/,
 			enforce: 'post',
 			type: 'javascript/esm', // the generated code is an es module even if the package is not
-			use: [{ loader, options: { asset_base } }],
+			use: [{ loader: proxy, options: { loader: node_assets_loader, asset_base } }],
 		}, {
 			test: /\.(?:dll|dylib|so(?:\.\d+)*)$/i,
 			dependency: { not: ['url'] },
-			use: [{ loader, options: { asset_base } }], // some packages refer to a shared library in their code
+			use: [{ loader: proxy, options: { loader: node_assets_loader, asset_base } }], // some packages refer to a shared library in their code
 		}, {
 			test: /\.(?:dll|dylib|so(?:\.\d+)*)$/i,
 			dependency: 'url',

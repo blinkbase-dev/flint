@@ -1,9 +1,11 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 
-export function get_modules_dir(file: string) {
+// addons from an earlier build are in a folder named after a hash, which takes the place of node_modules
+export function get_modules_dir(file: string, is_bundled = false) {
 	const segments = file.split(path.sep);
-	return segments.slice(0, segments.lastIndexOf('node_modules') + 1).join(path.sep) || path.dirname(file);
+	const index = is_bundled ? segments.findLastIndex(segment => /^[0-9a-f]{8}$/.test(segment)) : segments.lastIndexOf('node_modules');
+	return segments.slice(0, index + 1).join(path.sep) || path.dirname(file);
 }
 
 export function get_asset_path(project_dir: string, modules_dir: string, file: string) {
