@@ -1,1 +1,2 @@
 node_modules/dummy/assets/dba27c31/dummy/dummy.node -> assets/39c49024/dummy/dummy.node
+node_modules/dummy_chunks/assets/dba27c31/dummy_chunks/dummy_chunks.node -> assets/7ee136e6/dummy_chunks/dummy_chunks.node

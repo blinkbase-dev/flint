@@ -2,27 +2,33 @@ import type { Configuration } from '@rspack/core';
 
 import path from 'node:path';
 
+import { DtsPlugin } from './dts.ts';
 import { NodeAssetsPlugin } from './node_assets.ts';
 
 // matches every warning except those about a missing addon for a platform we support
 const unsupported_platform = /^(?!.*Can't resolve '@oxc-parser\/binding-(?:darwin-(?:arm64|x64)|linux-(?:arm64|x64)-(?:gnu|musl)|win32-(?:arm64|x64)-msvc)['/])/s;
 
 const config: Configuration = {
-	entry: { node_assets: './node_assets.ts' },
+	entry: { dts: './dts.ts', node_assets: './node_assets.ts' },
 	output: {
 		path: path.join(import.meta.dirname, '.build'),
 		clean: true,
-		filename: '[name].js',
-		assetModuleFilename: '[name]_[contenthash:8].mjs',
+		filename: ({ chunk }) => chunk?.name ? '[name].js' : 'chunks/[id].js',
+		assetModuleFilename: '[name].js',
 		library: { type: 'modern-module' },
 		module: true,
 	},
 	target: 'node24',
 	mode: 'production',
+	externals: ['vite-plus/pack'],
 	devtool: false,
 	ignoreWarnings: [{ module: /[\\/]oxc-parser[\\/]/, message: unsupported_platform }],
-	optimization: { minimize: false }, // the plugin finds the addon by its code when the output is bundled again
-	plugins: [new NodeAssetsPlugin()],
+	optimization: {
+		chunkIds: 'named',
+		minimize: false, // the plugin finds the addon by its code when the output is bundled again
+		runtimeChunk: { name: 'chunks/runtime' }, // one runtime for all entries
+	},
+	plugins: [new DtsPlugin(), new NodeAssetsPlugin()],
 	module: {
 		rules: [{
 			test: /\.ts$/,
