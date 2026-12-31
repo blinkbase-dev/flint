@@ -1,7 +1,7 @@
 /* oxlint-disable import/no-unassigned-import, unicorn/prefer-module */
 require('@dummy/addon/dummy.node');
 __create_require(import.meta.url)("./node_modules/@dummy/library/libdummy.so.42");
-new URL('@dummy/library/libdummy.so.42', import.meta.url);
+export const url = new URL('@dummy/library/libdummy.so.42', import.meta.url);
 
 import { createRequire as __create_require } from "node:module";
 
