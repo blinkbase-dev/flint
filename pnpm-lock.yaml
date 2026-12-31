@@ -255,13 +255,6 @@ importers:
         version: 1.12.0(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(jiti@2.7.0)(typescript@6.0.3)(yaml@2.9.1)
 
   rspack_plugins:
-    dependencies:
-      eslint-scope:
-        specifier: 'catalog:'
-        version: 9.1.3
-      oxc-parser:
-        specifier: 'catalog:'
-        version: 0.164.0
     devDependencies:
       '@oxc-parser/binding-darwin-arm64':
         specifier: 'catalog:'
@@ -296,6 +289,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
+      eslint-scope:
+        specifier: 'catalog:'
+        version: 9.1.3
+      oxc-parser:
+        specifier: 'catalog:'
+        version: 0.164.0
 
 packages:
   '@babel/code-frame@7.29.20':

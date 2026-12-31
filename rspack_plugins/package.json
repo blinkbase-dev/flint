@@ -6,12 +6,15 @@
 		"url": "git+https://github.com/blinkbase-dev/flint.git"
 	},
 	"type": "module",
+	"exports": {
+		"./dts": "./.build/dts.js",
+		"./node_assets": "./.build/node_assets.js"
+	},
+	"files": [
+		".build"
+	],
 	"scripts": {
 		"build": "rspack build"
-	},
-	"dependencies": {
-		"eslint-scope": "catalog:",
-		"oxc-parser": "catalog:"
 	},
 	"devDependencies": {
 		"@oxc-parser/binding-darwin-arm64": "catalog:",
@@ -24,9 +27,17 @@
 		"@oxc-parser/binding-win32-x64-msvc": "catalog:",
 		"@rspack/cli": "catalog:",
 		"@rspack/core": "catalog:",
-		"@types/node": "catalog:"
+		"@types/node": "catalog:",
+		"eslint-scope": "catalog:",
+		"oxc-parser": "catalog:"
 	},
 	"peerDependencies": {
-		"@rspack/core": "^2"
+		"@rspack/core": "^2",
+		"vite-plus": "^1"
+	},
+	"peerDependenciesMeta": {
+		"vite-plus": {
+			"optional": true
+		}
 	}
 }

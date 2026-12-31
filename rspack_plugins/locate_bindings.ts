@@ -2,6 +2,7 @@ import type { LoaderContext } from '@rspack/core';
 import type { Scope, Variable } from 'eslint-scope';
 import type { Expression, Program } from 'oxc-parser';
 
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { Visitor } from 'oxc-parser';
@@ -32,7 +33,7 @@ export function locate_bindings(context: LoaderContext, source: string, program:
 		const is_tool_alias = values.some(value => tool_variables.has(references.get(value as Expression)?.resolved as Variable));
 		if (tool_name.test(code) || is_tool_alias) tool_variables.add(variable);
 	}
-	const asset_dir = /__webpack_require__\.ab = \S+ \+ ["']\/([^"']*)["']/.exec(source)?.[1];
+	const asset_dir = locate_asset_dir(context, source);
 	const node_pre_gyp = { find: locate_with_node_pre_gyp };
 	const visitor = new Visitor({
 		CallExpression(call) {
@@ -68,6 +69,20 @@ export function locate_bindings(context: LoaderContext, source: string, program:
 	});
 	visitor.visit(program);
 	return bindings;
+}
+
+// modern-module splits the runtime and shared modules into chunks, so the asset folder may be set in another file
+function locate_asset_dir(context: LoaderContext, source: string): string | undefined {
+	if (!source.includes('__webpack_require__.ab + ')) return undefined;
+	const runtime_file = /^import .*__webpack_require__.* from ["'](.*)["']/m.exec(source)?.[1];
+	let runtime = source;
+	if (runtime_file) {
+		const file = path.resolve(path.dirname(context.resourcePath), runtime_file);
+		context.addDependency(file);
+		runtime = fs.readFileSync(file, 'utf8');
+	}
+	const asset_dir = /__webpack_require__\.ab = \S+ \+ ["']\/([^"']*)["']/.exec(runtime)?.[1];
+	return asset_dir && path.posix.join(path.posix.dirname(runtime_file ?? '.'), asset_dir);
 }
 
 // returns load for load.default(...) and require for require('node-gyp-build')(...)

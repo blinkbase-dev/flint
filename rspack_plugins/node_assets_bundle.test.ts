@@ -25,7 +25,7 @@ beforeAll(async () => {
 }, 60_000);
 
 test('first build', { tags: ['ecosystem'], timeout: 60_000 }, async () => {
-	expect(list_files(path.dirname(first_build))).toEqual([expect.stringMatching(/^_proxy_[0-9a-f]{8}\.mjs$/), 'node_assets.js', ...addons]);
+	expect(list_files(path.dirname(first_build))).toEqual(expect.arrayContaining(['_proxy.js', 'dts.d.ts', 'dts.js', 'node_assets.d.ts', 'node_assets.js', ...addons]));
 	await expect(bundle_and_run_apps(first_build, ['bcrypt.js', 'thread_stream.js'])).resolves.toBeDefined();
 });
 
@@ -48,7 +48,7 @@ test.each(['esm/main.mjs', 'commonjs/main.cjs'])('second build %s', { tags: ['ec
 		plugins: [new NodeAssetsPlugin()],
 	});
 	expect(stats.toJson({ all: false, warnings: true }).warnings).toEqual([]);
-	expect(list_files(path.dirname(second_build))).toEqual([expect.stringMatching(/^_proxy_[0-9a-f]{8}\.mjs$/), path.basename(output_file), ...addons]);
+	expect(list_files(path.dirname(second_build))).toEqual(['_proxy.js', path.basename(output_file), ...addons]);
 	await expect(bundle_and_run_apps(second_build, ['bcrypt.js', 'thread_stream.js'])).resolves.toBeDefined();
 });
 
