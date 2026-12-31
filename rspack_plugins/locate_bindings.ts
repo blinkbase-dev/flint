@@ -10,6 +10,8 @@ import type { Bindings, NodeGypBuild, NodePreGyp } from './_types.ts';
 
 import { emit_warning, evaluate_call, get_code } from './evaluate_call.ts';
 
+export const shared_library = /\.(?:dll|dylib|so(?:\.\d+)*)$/i;
+
 interface Binding {
 	start: number;
 	end: number;
@@ -39,14 +41,18 @@ export function locate_bindings(context: LoaderContext, source: string, program:
 			const is_tool_call = tool_name.test(source.slice(callee.start, callee.end)) || (reference.resolved && tool_variables.has(reference.resolved));
 			// packages using node-pre-gyp load the addon with require(binding_path)
 			const is_dynamic_require = callee.type === 'Identifier' && callee.name === 'require' && call.arguments[0]?.type !== 'Literal';
-			if (!is_tool_call && !is_dynamic_require) return;
+			const is_resolve = source.slice(callee.start, callee.end) === 'require.resolve';
+			if (!is_tool_call && !is_dynamic_require && !is_resolve) return;
 			const [called, args] = evaluate_call(context, source, reference.from, call, { '@mapbox/node-pre-gyp': node_pre_gyp, ...tools });
-			const locate = is_dynamic_require ? locate_with_require : Object.values(tools).find(tool => tool === called);
+			let locate: BindingLocator | undefined;
+			if (is_dynamic_require) locate = locate_with_require;
+			else if (is_resolve) locate = locate_with_resolve;
+			else locate = Object.values(tools).find(tool => tool === called);
 			if (!locate) return;
 			try {
 				const binding = args && locate(context.resourcePath, ...args);
 				if (binding !== undefined) bindings.push({ start, end, request: `./${path.relative(path.dirname(context.resourcePath), binding).replaceAll(path.sep, '/')}` });
-				else if (!is_dynamic_require) emit_warning(context, source, call, 'cannot locate the addon for'); // require also loads other files
+				else if (!is_dynamic_require && !is_resolve) emit_warning(context, source, call, 'cannot locate the addon for'); // require and require.resolve also accept other files
 			} catch {
 				emit_warning(context, source, call, 'the addon file is missing for'); // not an error, because the package may work without its addon
 			}
@@ -77,6 +83,11 @@ const tools: Record<string, BindingLocator> = {
 
 function locate_with_require(file: string, request: unknown): string | undefined {
 	if (typeof request !== 'string' || !request.endsWith('.node')) return undefined;
+	return createRequire(file).resolve(request);
+}
+
+function locate_with_resolve(file: string, request: unknown): string | undefined {
+	if (typeof request !== 'string' || !shared_library.test(request)) return undefined;
 	return createRequire(file).resolve(request);
 }
 

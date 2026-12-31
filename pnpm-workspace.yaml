@@ -6,11 +6,12 @@ packages:
   - rspack_plugins
 
 minimumReleaseAgeExclude:
-  - '@camp-org/config@0.3.3'
+  - '@camp-org/config'
+  - '@rspack/*'
 
 catalog:
   '@camp-org/config': 0.3.3
-  '@rspack/core': 2.3.7
+  '@rspack/core': 2.4.0
   '@types/node': 26.6.12
   '@vitest/coverage-v8': 5.1.2
   eslint-scope: 9.1.3

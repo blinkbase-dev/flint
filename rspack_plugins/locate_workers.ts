@@ -2,7 +2,7 @@ import type { LoaderContext } from '@rspack/core';
 import type { Scope } from 'eslint-scope';
 import type { Program } from 'oxc-parser';
 
-import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import url from 'node:url';
 import { Visitor } from 'oxc-parser';
@@ -41,14 +41,17 @@ export function locate_workers(context: LoaderContext, source: string, program: 
 				emit_warning(context, source, call, 'cannot locate the worker for');
 				return;
 			}
-			if (!fs.existsSync(file)) {
+			let worker_file: string;
+			try {
+				worker_file = createRequire(context.resourcePath).resolve(file); // node also accepts a path without its extension
+			} catch {
 				emit_warning(context, source, call, 'the worker file is missing for');
 				return;
 			}
 			workers.push({
 				start,
 				end,
-				request: `./${path.relative(path.dirname(context.resourcePath), file).replaceAll(path.sep, '/')}?node_worker`,
+				request: `./${path.relative(path.dirname(context.resourcePath), worker_file).replaceAll(path.sep, '/')}?node_worker`,
 				options: options ? source.slice(options.start, options.end) : '',
 			});
 		},

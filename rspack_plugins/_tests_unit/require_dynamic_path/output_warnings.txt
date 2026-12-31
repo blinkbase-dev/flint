@@ -1,0 +1,2 @@
+⚠ Module Warning:
+│ ./node_modules/dummy/index.js:12:33: the addon file is missing for require.resolve(path.join(__dirname, 'build', 'missing.so')), so it is not included in the build
