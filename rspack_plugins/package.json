@@ -9,6 +9,7 @@
 	"exports": {
 		"./dts": "./.build/dts.js",
 		"./node_assets": "./.build/node_assets.js",
+		"./run_script": "./.build/run_script.js",
 		"./server_config": "./.build/server_config.js"
 	},
 	"files": [

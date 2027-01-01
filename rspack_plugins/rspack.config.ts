@@ -9,7 +9,7 @@ import { NodeAssetsPlugin } from './node_assets.ts';
 const unsupported_platform = /^(?!.*Can't resolve '@oxc-parser\/binding-(?:darwin-(?:arm64|x64)|linux-(?:arm64|x64)-(?:gnu|musl)|win32-(?:arm64|x64)-msvc)['/])/s;
 
 const config: Configuration = {
-	entry: { dts: './dts.ts', node_assets: './node_assets.ts', server_config: './server_config.ts' },
+	entry: { dts: './dts.ts', node_assets: './node_assets.ts', run_script: './run_script.ts', server_config: './server_config.ts' },
 	output: {
 		path: path.join(import.meta.dirname, '.build'),
 		clean: true,
