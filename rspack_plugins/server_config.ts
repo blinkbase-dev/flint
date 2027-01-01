@@ -7,16 +7,21 @@ import url from 'node:url';
 import { NodeAssetsPlugin } from './node_assets.ts';
 import { RunScriptPlugin } from './run_script.ts';
 
-export interface ServerConfigOptions {
-	entry: Configuration['entry'];
+type Entry = Configuration['entry'];
+type EntryName<E> = E extends () => infer R ? EntryName<Awaited<R>>
+	: E extends string | string[] ? 'main'
+	: Extract<keyof E, string>;
+
+export interface ServerConfigOptions<E extends Entry = Entry> {
+	entry: E;
 	mode: 'development' | 'production';
 	config_path: string;
-	start_entries?: string[];
+	start_entries?: EntryName<E>[];
 	transpile_packages?: (string | RegExp)[];
 	minimize?: boolean;
 }
 
-export function get_server_config({ entry, mode, config_path, start_entries, transpile_packages = [], minimize = false }: ServerConfigOptions): Configuration {
+export function get_server_config<E extends Entry>({ entry, mode, config_path, start_entries, transpile_packages = [], minimize = false }: ServerConfigOptions<E>): Configuration {
 	const is_dev = mode === 'development';
 	const project_path = path.dirname(config_path);
 	const tsconfig_path = path.join(project_path, 'tsconfig.json');
