@@ -12,6 +12,7 @@ export default defineConfig({
 	},
 	test: {
 		coverage: {
+			autoAttachSubprocess: true,
 			include: ['rspack_plugins/*.ts'],
 			reporter: ['text', 'lcovonly'],
 			reportsDirectory: 'node_modules/.vitest/coverage',
