@@ -8,7 +8,8 @@
 	"type": "module",
 	"exports": {
 		"./dts": "./.build/dts.js",
-		"./node_assets": "./.build/node_assets.js"
+		"./node_assets": "./.build/node_assets.js",
+		"./server_config": "./.build/server_config.js"
 	},
 	"files": [
 		".build"

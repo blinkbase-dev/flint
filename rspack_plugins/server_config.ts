@@ -1,0 +1,49 @@
+import type { Configuration } from '@rspack/core';
+
+import { rspack } from '@rspack/core';
+import path from 'node:path';
+
+import { NodeAssetsPlugin } from './node_assets.ts';
+
+export interface ServerConfigOptions {
+	entry: Configuration['entry'];
+	mode: 'development' | 'production';
+	project_path: string;
+	config_path: string;
+	transpile_packages?: (string | RegExp)[];
+	minimize?: boolean;
+}
+
+export function get_server_config({ entry, mode, project_path, config_path, transpile_packages = [], minimize = false }: ServerConfigOptions): Configuration {
+	const is_dev = mode === 'development';
+	const tsconfig_path = path.join(project_path, 'tsconfig.json');
+	return {
+		entry,
+		output: {
+			path: path.join(project_path, is_dev ? 'node_modules/.flint/build' : '.flint/build'),
+			clean: true,
+			filename: '[name].js',
+			module: !is_dev,
+		},
+		target: 'node24',
+		mode,
+		cache: is_dev && { type: 'persistent', buildDependencies: [import.meta.filename, config_path, tsconfig_path] },
+		context: project_path,
+		optimization: { minimize },
+		resolve: { extensions: ['...', '.ts'], tsConfig: tsconfig_path },
+		plugins: [
+			new rspack.ProgressPlugin(),
+			new NodeAssetsPlugin(),
+			is_dev && new rspack.HotModuleReplacementPlugin(),
+			is_dev && new rspack.EntryPlugin(project_path, '@rspack/core/hot/poll?100', { name: undefined }), // no name adds it to every entry
+		],
+		module: {
+			rules: [{
+				test: /\.[cm]?ts$/,
+				exclude: { and: [/[\\/]node_modules[\\/]/], not: transpile_packages.map(name => new RegExp(name)) },
+				loader: 'builtin:swc-loader',
+				options: { jsc: { parser: { syntax: 'typescript' } } },
+			}],
+		},
+	};
+}
