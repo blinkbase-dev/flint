@@ -61,7 +61,7 @@ export class RunScriptPlugin {
 		const name = words[is_restart ? 1 : 0];
 		if (!this.hash) this.logger?.warn('no successful build is available yet');
 		else if (name && !this.files.has(name)) this.logger?.warn(`unknown entry "${name}", available entries: ${[...this.files.keys()].join(', ')}`);
-		else if (is_restart) for (const entry of name ? [name] : this.start_entries ?? []) this._restart(entry);
+		else if (is_restart) for (const entry of name ? [name] : new Set([...this.start_entries ?? [], ...this.children.keys()])) this._restart(entry);
 		else if (name) this._start(name);
 	}
 
