@@ -10,6 +10,7 @@ import { promisify } from 'node:util';
 import { beforeAll, expect, test } from 'vite-plus/test';
 
 import config from './rspack.config.ts';
+import { get_server_config } from './server_config.ts';
 
 const cases_dir = path.join(import.meta.dirname, '_tests_integration');
 const platforms = ['darwin-arm64', 'darwin-x64', 'linux-arm64-gnu', 'linux-arm64-musl', 'linux-x64-gnu', 'linux-x64-musl', 'win32-arm64-msvc', 'win32-x64-msvc'];
@@ -26,7 +27,7 @@ beforeAll(async () => {
 
 test('first build', { tags: ['ecosystem'], timeout: 60_000 }, async () => {
 	expect(list_files(path.dirname(first_build))).toEqual(expect.arrayContaining(['_proxy.js', 'dts.d.ts', 'dts.js', 'node_assets.d.ts', 'node_assets.js', ...addons]));
-	await expect(bundle_and_run_apps(first_build, ['bcrypt.js', 'thread_stream.js'])).resolves.toBeDefined();
+	await expect(bundle_and_run_apps(first_build, ['bcrypt.js', 'thread_stream.ts'])).resolves.toBeDefined();
 });
 
 test.each(['esm/main.mjs', 'commonjs/main.cjs'])('second build %s', { tags: ['ecosystem'], timeout: 60_000 }, async (output_file) => {
@@ -49,7 +50,7 @@ test.each(['esm/main.mjs', 'commonjs/main.cjs'])('second build %s', { tags: ['ec
 	});
 	expect(stats.toJson({ all: false, warnings: true }).warnings).toEqual([]);
 	expect(list_files(path.dirname(second_build))).toEqual(['_proxy.js', path.basename(output_file), ...addons]);
-	await expect(bundle_and_run_apps(second_build, ['bcrypt.js', 'thread_stream.js'])).resolves.toBeDefined();
+	await expect(bundle_and_run_apps(second_build, ['bcrypt.js', 'thread_stream.ts'])).resolves.toBeDefined();
 });
 
 test('second build of shared libraries', { tags: ['ecosystem'], timeout: 60_000 }, async () => {
@@ -58,20 +59,14 @@ test('second build of shared libraries', { tags: ['ecosystem'], timeout: 60_000 
 	await expect(bundle_and_run_apps(first_build, ['sharp.js'], library_dir)).resolves.toBeDefined();
 });
 
-async function bundle_and_run_apps(plugin_file: string, names: string[], context = cases_dir) {
+async function bundle_and_run_apps(plugin_file: string, names: string[], dir = cases_dir) {
 	const { NodeAssetsPlugin } = createRequire(import.meta.url)(plugin_file) as typeof import('./node_assets.ts');
 	return Promise.all(names.map(async (name) => {
 		const output_dir = path.join(path.dirname(plugin_file), 'apps', name);
-		await build({
-			entry: `./${name}`,
-			output: { path: output_dir, filename: 'dist/main.mjs', module: true },
-			target: 'node',
-			mode: 'production',
-			context,
-			plugins: [new NodeAssetsPlugin()],
-		});
+		const config = get_server_config({ entry: { main: path.join(dir, name) }, mode: 'production', config_path: import.meta.filename });
+		await build({ ...config, output: { ...config.output, path: path.join(output_dir, 'dist') }, plugins: [new NodeAssetsPlugin()] });
 		const permissions = ['--permission', `--allow-fs-read=${output_dir}`, `--allow-fs-write=${output_dir}`, '--allow-addons', '--allow-worker'];
-		return promisify(execFile)(process.execPath, [...permissions, path.join(output_dir, 'dist/main.mjs')], { cwd: output_dir, timeout: 30_000 });
+		return promisify(execFile)(process.execPath, [...permissions, path.join(output_dir, 'dist/main.js')], { cwd: output_dir, timeout: 30_000 });
 	}));
 }
 

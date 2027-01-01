@@ -11,7 +11,7 @@ import { describe, expect, onTestFinished, test } from 'vite-plus/test';
 import { NodeAssetsPlugin } from './node_assets.ts';
 
 const cases_dir = path.join(import.meta.dirname, '_tests_integration');
-const cases = fs.readdirSync(cases_dir).filter(name => name.endsWith('.js'));
+const cases = fs.readdirSync(cases_dir).filter(name => /\.[jt]s$/.test(name));
 
 // some packages look for files one folder above the bundle, which must be readable too
 describe.each(['dist/main.cjs', 'dist/main.mjs'])('%s', (output_file) => {
@@ -33,6 +33,7 @@ async function build(name: string, output_dir: string, output_file: string) {
 		mode: 'production',
 		context: cases_dir,
 		plugins: [new NodeAssetsPlugin()],
+		module: { rules: [{ test: /\.ts$/, loader: 'builtin:swc-loader', options: { jsc: { parser: { syntax: 'typescript' } } } }] },
 	});
 	compiler.run((error, stats) => {
 		compiler.close(() => {
