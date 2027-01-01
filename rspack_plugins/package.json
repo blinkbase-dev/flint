@@ -31,7 +31,8 @@
 		"@rspack/core": "catalog:",
 		"@types/node": "catalog:",
 		"eslint-scope": "catalog:",
-		"oxc-parser": "catalog:"
+		"oxc-parser": "catalog:",
+		"thread-stream": "catalog:"
 	},
 	"peerDependencies": {
 		"@rspack/core": "^2",

@@ -10,15 +10,15 @@ import { RunScriptPlugin } from './run_script.ts';
 export interface ServerConfigOptions {
 	entry: Configuration['entry'];
 	mode: 'development' | 'production';
-	project_path: string;
 	config_path: string;
 	start_entries?: string[];
 	transpile_packages?: (string | RegExp)[];
 	minimize?: boolean;
 }
 
-export function get_server_config({ entry, mode, project_path, config_path, start_entries, transpile_packages = [], minimize = false }: ServerConfigOptions): Configuration {
+export function get_server_config({ entry, mode, config_path, start_entries, transpile_packages = [], minimize = false }: ServerConfigOptions): Configuration {
 	const is_dev = mode === 'development';
+	const project_path = path.dirname(config_path);
 	const tsconfig_path = path.join(project_path, 'tsconfig.json');
 	return {
 		entry,
