@@ -15,7 +15,8 @@ export class RunScriptPlugin {
 	private terminal?: readline.Interface;
 	private hash?: string | null;
 	private files = new Map<string, string>();
-	private children = new Map<string, ChildProcess>();
+	private readonly children = new Map<string, ChildProcess>();
+	private readonly crashed = new Set<string>();
 
 	constructor({ start_entries }: RunScriptPluginOptions = {}) {
 		this.start_entries = start_entries;
@@ -42,7 +43,10 @@ export class RunScriptPlugin {
 		this.hash = stats.hash;
 		this.files = get_files(stats);
 		if (is_first) for (const name of this.start_entries ?? []) this._start(name);
-		else for (const child of this.children.values()) child.send('update'); // received by @rspack/core/hot/signal?message
+		else {
+			for (const child of this.children.values()) child.send(stats.hash!); // received by _hot_client.ts
+			for (const name of this.crashed) this._start(name);
+		}
 	}
 
 	private close() {
@@ -73,10 +77,16 @@ export class RunScriptPlugin {
 			stdio: ['ignore', 'inherit', 'inherit', 'ipc'], // stdin is reserved for the commands
 		});
 		this.children.set(name, child);
+		this.crashed.delete(name);
 		this.logger?.info(`started ${name}`);
-		child.once('exit', (code) => {
+		child.on('message', message => message === 'restart' && this._restart(name)); // sent by _hot_client.ts
+		child.once('exit', (code, signal) => {
 			this.children.delete(name);
-			if (code !== null) this.logger?.info(`${name} exited with code ${code}`);
+			if (child.killed) return;
+			this.logger?.info(`${name} exited with ${signal ?? `code ${code}`}`);
+			if (code === 0) return;
+			this.crashed.add(name);
+			this.logger?.info(`${name} will start again after the next successful build`);
 		});
 	}
 
