@@ -6,7 +6,7 @@
 
 		"allowImportingTsExtensions": true,
 		"module": "NodeNext",
-		"types": ["node"],
+		"types": ["@rspack/core/module", "node"],
 
 		"noEmit": true,
 

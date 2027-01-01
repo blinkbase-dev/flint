@@ -2,6 +2,7 @@ import type { Configuration } from '@rspack/core';
 
 import { rspack } from '@rspack/core';
 import path from 'node:path';
+import url from 'node:url';
 
 import { NodeAssetsPlugin } from './node_assets.ts';
 import { RunScriptPlugin } from './run_script.ts';
@@ -24,8 +25,9 @@ export function get_server_config({ entry, mode, project_path, config_path, star
 		output: {
 			path: path.join(project_path, is_dev ? 'node_modules/.flint/build' : '.flint/build'),
 			clean: true,
+			publicPath: is_dev ? 'auto' : undefined,
 			filename: '[name].js',
-			module: !is_dev,
+			module: true,
 		},
 		target: 'node24',
 		mode,
@@ -37,7 +39,7 @@ export function get_server_config({ entry, mode, project_path, config_path, star
 			new rspack.ProgressPlugin(),
 			new NodeAssetsPlugin(),
 			is_dev && new rspack.HotModuleReplacementPlugin(),
-			is_dev && new rspack.EntryPlugin(project_path, '@rspack/core/hot/signal?message', { name: undefined }), // no name adds it to every entry
+			is_dev && new rspack.EntryPlugin(project_path, url.fileURLToPath(new URL('_hot_client.ts', import.meta.url)), { name: undefined }), // no name adds it to every entry
 			is_dev && new RunScriptPlugin({ start_entries }),
 		],
 		module: {
