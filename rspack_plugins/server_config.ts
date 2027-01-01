@@ -4,17 +4,19 @@ import { rspack } from '@rspack/core';
 import path from 'node:path';
 
 import { NodeAssetsPlugin } from './node_assets.ts';
+import { RunScriptPlugin } from './run_script.ts';
 
 export interface ServerConfigOptions {
 	entry: Configuration['entry'];
 	mode: 'development' | 'production';
 	project_path: string;
 	config_path: string;
+	start_entries?: string[];
 	transpile_packages?: (string | RegExp)[];
 	minimize?: boolean;
 }
 
-export function get_server_config({ entry, mode, project_path, config_path, transpile_packages = [], minimize = false }: ServerConfigOptions): Configuration {
+export function get_server_config({ entry, mode, project_path, config_path, start_entries, transpile_packages = [], minimize = false }: ServerConfigOptions): Configuration {
 	const is_dev = mode === 'development';
 	const tsconfig_path = path.join(project_path, 'tsconfig.json');
 	return {
@@ -29,13 +31,14 @@ export function get_server_config({ entry, mode, project_path, config_path, tran
 		mode,
 		cache: is_dev && { type: 'persistent', buildDependencies: [import.meta.filename, config_path, tsconfig_path] },
 		context: project_path,
-		optimization: { minimize },
+		optimization: { minimize, emitOnErrors: false }, // output of a failed build breaks hot reload
 		resolve: { extensions: ['...', '.ts'], tsConfig: tsconfig_path },
 		plugins: [
 			new rspack.ProgressPlugin(),
 			new NodeAssetsPlugin(),
 			is_dev && new rspack.HotModuleReplacementPlugin(),
-			is_dev && new rspack.EntryPlugin(project_path, '@rspack/core/hot/poll?100', { name: undefined }), // no name adds it to every entry
+			is_dev && new rspack.EntryPlugin(project_path, '@rspack/core/hot/signal?message', { name: undefined }), // no name adds it to every entry
+			is_dev && new RunScriptPlugin({ start_entries }),
 		],
 		module: {
 			rules: [{
