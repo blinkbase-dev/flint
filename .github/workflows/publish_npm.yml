@@ -1,0 +1,35 @@
+name: publish_npm
+
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: Package to publish
+        type: choice
+        options:
+          - rspack_plugins
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: ${{ github.event.inputs.package }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+      - name: setup_vite_plus
+        uses: voidzero-dev/setup-vp@1b32467adbe183473499fd9d5d372c3ed9641754
+        with:
+          node-version: 24
+          run-install: false
+          cache: true
+      - name: install_dependencies
+        run: vp install --frozen-lockfile --filter flint --filter "{.}..."
+      - name: build
+        run: vp run build
+      - name: publish
+        run: pnpm stage publish --access public --provenance --no-git-checks
